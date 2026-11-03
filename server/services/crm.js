@@ -273,6 +273,10 @@ async function assignDeal(dealId, ownerId, { by = null, accepted = false, reason
     updated_at: t
   });
   if (ownerId) await db('clients').where({ id: deal.client_id }).update({ owner_id: ownerId, updated_at: t });
+  // Открытые задачи по заявке переходят к новому ответственному
+  await db('tasks').where({ deal_id: dealId }).whereNull('done_at')
+    .where((q) => (prevOwner ? q.where({ user_id: prevOwner }).orWhereNull('user_id') : q.whereNull('user_id')))
+    .update({ user_id: ownerId || null });
   const owner = ownerId ? await db('users').where({ id: ownerId }).first('name') : null;
   await addEvent({
     clientId: deal.client_id, dealId, type: 'assign', userId: by,

@@ -74,6 +74,16 @@ router.patch('/:id', auth.requireRole('admin'), async (req, res) => {
   res.json({ user: auth.publicUser(fresh) });
 });
 
+// Свой телефон для callback-звонков сотрудник может указать сам
+router.post('/me/phone', auth.requireAuth, async (req, res) => {
+  const phone = req.body.phone ? normalizePhone(req.body.phone) : null;
+  if (req.body.phone && !phone) throw new HttpError(400, 'Телефон указан неверно');
+  await db('users').where({ id: req.user.id }).update({ phone });
+  const fresh = await db('users').where({ id: req.user.id }).first();
+  publish('user.updated', { user: auth.publicUser(fresh) });
+  res.json({ user: auth.publicUser(fresh) });
+});
+
 // «На линии / не на линии»: заявки раздаются только тем, кто на линии
 router.post('/me/online', auth.requireAuth, async (req, res) => {
   const online = !!req.body.online;

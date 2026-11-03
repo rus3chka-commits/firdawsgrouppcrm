@@ -8,6 +8,7 @@ import { unlockAudio, soundOn, onSoundChange, playChime, browserNotify, askNotif
 import { startReminders, stopReminders } from './reminders.js';
 import { openCard, closeCard } from './views/card.js';
 import { VIEWS } from './views/index.js';
+import './calls.js';
 
 const app = document.getElementById('app');
 let cleanupView = null;
@@ -246,6 +247,14 @@ function onNotification(n) {
 
 // ---------- профиль ----------
 function openProfile() {
+  const phone = h('input', { class: 'input', type: 'tel', value: store.me.phone || '', placeholder: '+996 …' });
+  const savePhone = h('button', { class: 'btn', text: 'Сохранить' });
+  savePhone.addEventListener('click', () => busy(savePhone, async () => {
+    const { user } = await post('/api/users/me/phone', { phone: phone.value.trim() });
+    Object.assign(store.me, user);
+    phone.value = user.phone || '';
+    toast('Телефон сохранён', 'На него будут приходить звонки из CRM.', { type: 'success' });
+  }));
   const cur = h('input', { class: 'input', type: 'password', autocomplete: 'current-password' });
   const next = h('input', { class: 'input', type: 'password', autocomplete: 'new-password' });
   const save = h('button', { class: 'btn primary', text: 'Сменить пароль' });
@@ -253,6 +262,9 @@ function openProfile() {
     title: store.me.name,
     body: [
       h('div', { class: 'muted', text: `${ROLE_NAMES[store.me.role]} · логин ${store.me.login}` }),
+      h('div', { class: 'field' }, [h('label', { text: 'Мой телефон для звонков из CRM' }), h('div', { class: 'row' }, [phone, savePhone]),
+        h('div', { class: 'sm muted', text: 'Кнопка «Позвонить» сначала звонит вам на этот номер, потом соединяет с клиентом.' })]),
+      h('div', { class: 'nav-sep' }),
       h('div', { class: 'field' }, [h('label', { text: 'Текущий пароль' }), cur]),
       h('div', { class: 'field' }, [h('label', { text: 'Новый пароль (от 8 символов)' }), next])
     ],
@@ -281,6 +293,7 @@ async function route() {
   if (!view) { location.hash = '#/' + defaultView(); return; }
   if (cleanupView) cleanupView();
   cleanupView = null;
+  closeCard();
   clear(viewRoot);
   renderNav();
   document.title = view.title + ' — Дастан Чайна';

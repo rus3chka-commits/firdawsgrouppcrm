@@ -40,6 +40,8 @@ function createApp() {
   app.use('/api/pipeline', require('./routes/pipeline'));
   app.use('/api/notifications', require('./routes/notifications'));
   app.use('/api/settings', require('./routes/settings'));
+  app.use('/api/calls', require('./routes/calls'));
+  app.use('/api/webhooks', require('./routes/webhooks'));
   app.get('/api/stream', auth.requireAuth, realtime.connect);
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
