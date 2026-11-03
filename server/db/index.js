@@ -16,6 +16,8 @@ function createDb(opts = {}) {
     client: 'better-sqlite3',
     connection: { filename: file },
     useNullAsDefault: true,
+    // Запрос к db внутри транзакции ждал бы единственное соединение вечно — пусть лучше упадёт с ошибкой
+    acquireConnectionTimeout: 10000,
     // better-sqlite3 синхронный, одного соединения достаточно и так не бывает блокировок
     pool: {
       min: 1,
@@ -23,6 +25,8 @@ function createDb(opts = {}) {
       afterCreate(conn, done) {
         conn.pragma('foreign_keys = ON');
         conn.pragma('journal_mode = WAL');
+        // Встроенный lower() в SQLite понимает только латиницу, а искать нужно и по-русски
+        conn.function('ulower', { deterministic: true }, (v) => (v == null ? null : String(v).toLowerCase()));
         done();
       }
     }
@@ -41,4 +45,7 @@ async function insert(table, data, trx = db) {
   return typeof r === 'object' ? r.id : r;
 }
 
-module.exports = { db, createDb, migrate, insert };
+// Имя функции нижнего регистра с поддержкой кириллицы
+const LOWER = config.db.client === 'pg' ? 'lower' : 'ulower';
+
+module.exports = { db, createDb, migrate, insert, LOWER };

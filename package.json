@@ -13,7 +13,7 @@
     "dev": "node --watch server/index.js",
     "migrate": "node server/db/migrate.js",
     "seed:demo": "node server/db/seed-demo.js",
-    "test": "node --test --test-reporter=spec --test-concurrency=1 tests/*.test.js"
+    "test": "node --test --test-reporter=spec --test-concurrency=1 --test-timeout=60000 tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

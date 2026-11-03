@@ -5,6 +5,7 @@ const cookieParser = require('cookie-parser');
 const config = require('./config');
 const { db } = require('./db');
 const auth = require('./lib/auth');
+const realtime = require('./lib/realtime');
 const { HttpError } = require('./lib/util');
 
 function createApp() {
@@ -32,6 +33,12 @@ function createApp() {
 
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/users', require('./routes/users'));
+  app.use('/api/deals', require('./routes/deals'));
+  app.use('/api/clients', require('./routes/clients'));
+  app.use('/api/tasks', require('./routes/tasks'));
+  app.use('/api/pipeline', require('./routes/pipeline'));
+  app.use('/api/notifications', require('./routes/notifications'));
+  app.get('/api/stream', auth.requireAuth, realtime.connect);
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api', (req, res, next) => next(new HttpError(404, 'Нет такого метода API')));
