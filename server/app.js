@@ -32,6 +32,7 @@ function createApp() {
   app.use('/api', auth.csrfGuard);
 
   app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/bootstrap', require('./routes/bootstrap'));
   app.use('/api/users', require('./routes/users'));
   app.use('/api/deals', require('./routes/deals'));
   app.use('/api/clients', require('./routes/clients'));

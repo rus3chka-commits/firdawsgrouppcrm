@@ -1,0 +1,10 @@
+// Разделы CRM и кому они доступны. Меню строится из этого списка.
+// Доступ к данным всё равно проверяет сервер — скрытие пункта меню лишь удобство.
+const ALL = ['manager', 'rop', 'admin'];
+const LEAD = ['rop', 'admin'];
+
+export const VIEWS = [
+  { path: 'kanban', title: 'Воронка', icon: 'kanban', roles: ALL, load: () => import('./kanban.js') },
+  { path: 'deals', title: 'Заявки', icon: 'list', roles: ALL, load: () => import('./deals.js') },
+  { path: 'tasks', title: 'Задачи', icon: 'tasks', roles: ALL, badge: 'tasks', load: () => import('./tasks.js') }
+];
