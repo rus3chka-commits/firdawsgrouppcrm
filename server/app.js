@@ -43,6 +43,7 @@ function createApp() {
   app.use('/api/calls', require('./routes/calls'));
   app.use('/api/webhooks', require('./routes/webhooks'));
   app.use('/api/leads', require('./routes/leads'));
+  app.use('/api/stats', require('./routes/stats'));
   app.use('/api/conversations', require('./routes/conversations'));
   app.get('/api/stream', auth.requireAuth, realtime.connect);
 

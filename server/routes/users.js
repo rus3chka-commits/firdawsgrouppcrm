@@ -69,6 +69,8 @@ router.patch('/:id', auth.requireRole('admin'), async (req, res) => {
   if (data.active === false) data.online = false;
   if (Object.keys(data).length) await db('users').where({ id }).update(data);
   if (data.password_hash || data.active === false || data.role) await auth.destroyUserSessions(db, id);
+  // Отключённый менеджер не держит у себя непринятые заявки
+  if (data.active === false && user.role === 'manager') await distribution.releaseOffers(id);
   const fresh = await db('users').where({ id }).first();
   publish('user.updated', { user: auth.publicUser(fresh) });
   res.json({ user: auth.publicUser(fresh) });
