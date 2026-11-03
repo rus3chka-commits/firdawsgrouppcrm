@@ -13,5 +13,5 @@ export const VIEWS = [
   { path: 'dashboard', title: 'Дашборд', icon: 'chart', roles: LEAD, group: 'Управление', load: () => import('./dashboard.js') },
   { path: 'distribution', title: 'Распределение', icon: 'swap', roles: LEAD, group: 'Управление', load: () => import('./distribution.js') },
   { path: 'team', title: 'Сотрудники', icon: 'users', roles: ['admin'], group: 'Управление', load: () => import('./team.js') },
-  { path: 'settings', title: 'Настройки', icon: 'settings', roles: ['admin'], group: 'Управление', load: () => import('./settings.js') }
+  { path: 'settings', title: 'Настройки', icon: 'settings', roles: ['admin'], group: 'Управление', load: () => import('./settings-bot.js').then(() => import('./settings.js')) }
 ];

@@ -6,6 +6,7 @@ const { getTelephony } = require('../providers/telephony');
 const { requireRole } = require('../lib/auth');
 const { getSetting, setSetting } = require('../lib/settings');
 const { HttpError } = require('../lib/util');
+const out = require('../services/webhooks-out');
 
 const router = express.Router();
 const MODES = ['round_robin', 'least_loaded', 'sticky'];
@@ -87,5 +88,28 @@ router.get('/channels', requireRole('admin'), async (req, res) => {
     site: { configured: !!config.siteLeadsSecret, endpoint: base + '/leads/incoming' }
   });
 });
+
+// ---------- чат-бот (задел: логика бота не реализована) ----------
+router.get('/bot', requireRole('admin'), async (req, res) => {
+  res.json({
+    bot: await getSetting('bot'),
+    api_key_configured: !!config.botApiKey,
+    api_base: config.publicUrl + '/api/bot',
+    events: out.PUBLIC_EVENTS,
+    subscriptions: await out.listSubscriptions()
+  });
+});
+
+router.put('/bot', requireRole('admin'), async (req, res) => {
+  const cur = await getSetting('bot');
+  // Включить можно будет, когда бот будет подключён: иначе диалоги уйдут «в никуда»
+  if (req.body.enabled) throw new HttpError(400, 'Чат-бот ещё не подключён — включить его пока нельзя');
+  const value = { ...cur, enabled: false, service_url: String(req.body.service_url || '').slice(0, 500), notes: String(req.body.notes || '').slice(0, 2000) };
+  await setSetting('bot', value);
+  res.json({ bot: value });
+});
+
+router.post('/webhooks', requireRole('admin'), async (req, res) => res.status(201).json(await out.createSubscription(req.body || {})));
+router.delete('/webhooks/:id', requireRole('admin'), async (req, res) => { await out.deleteSubscription(req.params.id); res.json({ ok: true }); });
 
 module.exports = router;
