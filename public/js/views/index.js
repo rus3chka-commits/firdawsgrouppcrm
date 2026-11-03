@@ -6,5 +6,6 @@ const LEAD = ['rop', 'admin'];
 export const VIEWS = [
   { path: 'kanban', title: 'Воронка', icon: 'kanban', roles: ALL, load: () => import('./kanban.js') },
   { path: 'deals', title: 'Заявки', icon: 'list', roles: ALL, load: () => import('./deals.js') },
-  { path: 'tasks', title: 'Задачи', icon: 'tasks', roles: ALL, badge: 'tasks', load: () => import('./tasks.js') }
+  { path: 'tasks', title: 'Задачи', icon: 'tasks', roles: ALL, badge: 'tasks', load: () => import('./tasks.js') },
+  { path: 'distribution', title: 'Распределение', icon: 'swap', roles: LEAD, group: 'Управление', load: () => import('./distribution.js') }
 ];

@@ -3,11 +3,13 @@ const config = require('./config');
 const { db, migrate } = require('./db');
 const { ensureDefaults } = require('./db/defaults');
 const { createApp } = require('./app');
+const { startJobs } = require('./jobs');
 
 async function main() {
   await migrate(db);
   await ensureDefaults(db);
   const app = createApp();
+  startJobs();
   app.listen(config.port, () => {
     console.log(`CRM запущена: ${config.publicUrl} (порт ${config.port}, база ${config.db.client})`);
   });

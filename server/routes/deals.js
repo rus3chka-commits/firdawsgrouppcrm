@@ -6,6 +6,7 @@ const { HttpError, intOrNull, str } = require('../lib/util');
 const { scopeDeals, assertDeal, assertClient } = require('../services/access');
 const { notify } = require('../services/notify');
 const crm = require('../services/crm');
+const distribution = require('../services/distribution');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -109,7 +110,9 @@ router.get('/:id', async (req, res) => {
 // Новый клиент вручную вместе с первой заявкой
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  const ownerId = seesAll(req.user) ? (b.owner_id === undefined ? null : intOrNull(b.owner_id)) : req.user.id;
+  // РОП/админ: конкретный менеджер, пул (null) или auto — по правилам распределения
+  const auto = seesAll(req.user) && b.owner_id === 'auto';
+  const ownerId = seesAll(req.user) ? (b.owner_id === undefined || auto ? null : intOrNull(b.owner_id)) : req.user.id;
   let clientId = intOrNull(b.client_id);
   if (clientId) await assertClient(req.user, clientId);
   const dealId = await db.transaction(async (trx) => {
@@ -124,7 +127,8 @@ router.post('/', async (req, res) => {
     if (err.clientId) res.set('X-Existing-Client', String(err.clientId));
     throw err;
   });
-  await crm.dealChanged(dealId);
+  if (auto) await distribution.distributeDeal(dealId);
+  else await crm.dealChanged(dealId);
   res.status(201).json({ deal: await crm.getDeal(dealId), client_id: clientId });
 });
 

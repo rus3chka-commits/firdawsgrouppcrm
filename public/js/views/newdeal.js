@@ -11,6 +11,7 @@ export function openNewDeal() {
   const source = h('select', { class: 'select' }, Object.entries(SOURCE_NAMES).map(([v, t]) => h('option', { value: v, text: t })));
   source.value = 'manual';
   const owner = seesAll() ? h('select', { class: 'select' }, [
+    h('option', { value: 'auto', text: 'По правилам распределения' }),
     h('option', { value: 'pool', text: 'Общий пул' }), h('option', { value: store.me.id, text: 'Себе' }),
     ...managers().map((u) => h('option', { value: u.id, text: u.name + (u.online ? ' · на линии' : '') }))
   ]) : null;
@@ -43,7 +44,7 @@ export function openNewDeal() {
       name: name.value.trim() || 'Без имени', phones: phone.value.trim() ? [phone.value.trim()] : [], city: city.value.trim(),
       source: source.value, comment: comment.value.trim(), fields
     };
-    if (owner) body.owner_id = owner.value === 'pool' ? null : Number(owner.value);
+    if (owner) body.owner_id = owner.value === 'pool' ? null : owner.value === 'auto' ? 'auto' : Number(owner.value);
     try {
       const r = await post('/api/deals', body);
       m.close();

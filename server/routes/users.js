@@ -3,6 +3,7 @@ const { db, insert } = require('../db');
 const auth = require('../lib/auth');
 const { normalizePhone } = require('../lib/phone');
 const { publish } = require('../lib/bus');
+const distribution = require('../services/distribution');
 const { HttpError, str, now } = require('../lib/util');
 
 const router = express.Router();
@@ -79,6 +80,11 @@ router.post('/me/online', auth.requireAuth, async (req, res) => {
   await db('users').where({ id: req.user.id }).update({ online, online_at: now() });
   const fresh = await db('users').where({ id: req.user.id }).first();
   publish('user.online', { user: auth.publicUser(fresh) });
+  // Вышел на линию — получает ждущие заявки; ушёл — его непринятые заявки уходят другим
+  if (fresh.role === 'manager') {
+    if (online) await distribution.distributePool();
+    else await distribution.releaseOffers(fresh.id);
+  }
   res.json({ user: auth.publicUser(fresh) });
 });
 
