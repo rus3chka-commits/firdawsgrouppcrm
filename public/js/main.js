@@ -9,6 +9,7 @@ import { startReminders, stopReminders } from './reminders.js';
 import { openCard, closeCard } from './views/card.js';
 import { VIEWS } from './views/index.js';
 import './calls.js';
+import './messaging.js';
 
 const app = document.getElementById('app');
 let cleanupView = null;

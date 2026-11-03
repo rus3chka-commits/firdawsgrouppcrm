@@ -23,7 +23,7 @@ async function openDeal(clientId) {
 
 // channel: call | whatsapp | instagram | site
 // assignTo: id менеджера, если обращение уже у конкретного человека (он ответил на звонок)
-async function intake({ channel, phone, instagramId, instagramUsername, name, city, sourceDetails, fields, assignTo = null, comment }) {
+async function intake({ channel, phone, instagramId, instagramUsername, name, city, sourceDetails, fields, assignTo = null, comment, notifyRepeat = true }) {
   const e164 = normalizePhone(phone);
   let client = await findClient({ phone: e164, instagramId });
   let isNewClient = false;
@@ -63,7 +63,7 @@ async function intake({ channel, phone, instagramId, instagramUsername, name, ci
       await crm.dealChanged(dealId);
     } else await distribution.distributeDeal(dealId, { reason: 'Новая заявка: ' + (CHANNEL_NAMES[channel] || channel) });
     deal = await db('deals').where({ id: dealId }).first();
-  } else if (deal.owner_id) {
+  } else if (deal.owner_id && notifyRepeat) {
     // Клиент уже в работе — сообщаем его менеджеру
     await notify([deal.owner_id], {
       type: 'lead.repeat', title: 'Повторное обращение: ' + client.name, body: CHANNEL_NAMES[channel] || channel,

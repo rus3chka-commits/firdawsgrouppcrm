@@ -317,6 +317,7 @@ function noteComposer({ client, deal: d }) {
 }
 
 const CHANNEL = { whatsapp: ['whatsapp', 'wa', 'WhatsApp'], instagram: ['instagram', 'ig', 'Instagram'], site: ['globe', '', 'Сайт'], call: ['phone', 'call', 'Звонок'] };
+const ATTACH_NAMES = { image: 'фото', video: 'видео', audio: 'аудио', voice: 'голосовое', document: 'документ', sticker: 'стикер', ig_reel: 'рилс', share: 'публикация', story_mention: 'упоминание в сторис' };
 const CALL_STATUS = { answered: 'Отвечен', missed: 'Пропущен', busy: 'Занято', failed: 'Не удался', initiated: 'Соединение…' };
 
 function timelineItem(it) {
@@ -331,7 +332,12 @@ function timelineItem(it) {
         meta(`${chName} · ${author}${it.status === 'failed' ? ' · не доставлено' : ''}`),
         h('div', { class: 'bubble' + (it.direction === 'out' ? (it.author_type === 'bot' ? ' bot' : ' out') : '') }, [
           it.text || '',
-          ...it.attachments.map((a) => h('div', null, [a.url ? h('a', { href: a.url, target: '_blank', rel: 'noopener', text: '📎 ' + (a.name || a.type || 'вложение') }) : h('span', { class: 'muted', text: '📎 ' + (a.type || 'вложение') })]))
+          ...it.attachments.map((a, i) => {
+            const href = a.media_id ? `/api/conversations/media/${it.id}/${i}` : a.url;
+            const label = '📎 ' + (a.name || ATTACH_NAMES[a.type] || a.type || 'вложение');
+            if (href && a.type === 'image') return h('a', { href, target: '_blank', rel: 'noopener' }, [h('img', { src: href, alt: 'Фото', style: { maxWidth: '220px', borderRadius: '8px', marginTop: '4px', display: 'block' } })]);
+            return h('div', null, [href ? h('a', { href, target: '_blank', rel: 'noopener', text: label }) : h('span', { class: 'muted', text: label })]);
+          })
         ])
       ])
     ]);
