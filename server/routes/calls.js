@@ -16,8 +16,20 @@ router.post('/', async (req, res) => {
   const clientId = intOrNull(req.body.client_id);
   if (!clientId) throw new HttpError(400, 'Не указан клиент');
   await assertClient(req.user, clientId);
-  const call = await calls.startCall(req.user, { clientId, dealId: intOrNull(req.body.deal_id), phone: req.body.phone });
-  res.status(201).json({ call, message: 'Сейчас вам позвонят. Возьмите трубку — и вас соединят с клиентом.' });
+  const call = await calls.startCall(req.user, { clientId, dealId: intOrNull(req.body.deal_id), phone: req.body.phone, line: req.body.line });
+  if (getTelephony().isManual) return res.status(201).json({ call, mode: 'manual', dial: call.dial, lines: await calls.getPhoneLines() });
+  res.status(201).json({ call, mode: 'callback', message: 'Сейчас вам позвонят. Возьмите трубку — и вас соединят с клиентом.' });
+});
+
+// Ручной режим (SIM-карты): чем закончился набранный звонок
+router.post('/:id/finish', async (req, res) => {
+  res.json({ call: await calls.finishManual(req.user, req.params.id, req.body || {}) });
+});
+
+// Ручной режим: записать входящий звонок на номер компании
+router.post('/incoming', async (req, res) => {
+  const call = await calls.logIncoming(req.user, req.body || {});
+  res.status(201).json({ call });
 });
 
 // WhatsApp: звонок через Business Calling API, если он доступен, иначе ссылка на чат wa.me

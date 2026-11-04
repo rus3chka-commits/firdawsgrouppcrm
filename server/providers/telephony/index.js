@@ -3,6 +3,7 @@
 const config = require('../../config');
 const { ZadarmaProvider } = require('./zadarma');
 const { MockProvider } = require('./mock');
+const { ManualProvider } = require('./manual');
 
 let instance = null;
 
@@ -11,6 +12,9 @@ function getTelephony() {
   switch (config.telephony.provider) {
     case 'zadarma':
       instance = new ZadarmaProvider(config.telephony.zadarma);
+      break;
+    case 'manual':
+      instance = new ManualProvider();
       break;
     case 'mock':
       instance = new MockProvider();

@@ -6,7 +6,8 @@ export const store = {
   fields: [],
   features: {},
   sla_minutes: 5,
-  sources: []
+  sources: [],
+  phone_lines: [] // номера компании (SIM-карты) для ручного режима звонков
 };
 
 const subs = new Map();
@@ -35,6 +36,7 @@ export const managers = () => store.users.filter((u) => u.active && u.role === '
 
 export const ROLE_NAMES = { manager: 'Менеджер', rop: 'РОП', admin: 'Администратор' };
 export const SOURCE_NAMES = { whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Звонок', site: 'Сайт', manual: 'Вручную' };
+export const lineName = (phone) => { const l = store.phone_lines.find((x) => x.phone === phone); return l && l.label ? l.label : phone; };
 export const sourceName = (s) => SOURCE_NAMES[s] || s || '—';
 
 // Краткое описание машины из полей заявки: «BYD Song Plus 2024»

@@ -280,3 +280,6 @@ table.table { width: 100%; border-collapse: collapse; min-width: 760px; }
   .filters.collapsed > :not(.filters-toggle) { display: none !important; }
   .hide-mobile { display: none !important; }
 }
+
+/* Ручной режим звонков: номер клиента крупно, по нажатию — набор на телефоне */
+.call-number { display: block; font-size: 26px; font-weight: 600; letter-spacing: .02em; color: var(--primary); text-decoration: none; margin-bottom: 6px; }

@@ -11,6 +11,9 @@
 class TelephonyProvider {
   get name() { throw new Error('не реализовано'); }
 
+  // Ручной режим: звонок идёт с телефона менеджера, CRM только ведёт журнал (см. manual.js)
+  get isManual() { return false; }
+
   // Хватает ли ключей в .env, чтобы работать
   isConfigured() { return false; }
 

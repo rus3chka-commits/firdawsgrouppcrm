@@ -1,9 +1,9 @@
 // Звонки в интерфейсе: кнопки в карточке клиента и форма «итог звонка»
 import { h, modal, busy, toast, errorToast, fmtPhone, fmtDuration, toLocalInput } from './dom.js';
 import { post } from './api.js';
-import { store, on, emit, activeStages } from './store.js';
+import { store, on, emit, activeStages, lineName } from './store.js';
 import { icon } from './icons.js';
-import { addCardActions, refresh as refreshCard } from './views/card.js';
+import { addCardActions, refresh as refreshCard, openCard } from './views/card.js';
 import { quickDates } from './views/tasks.js';
 
 export const CALL_RESULTS = ['Дозвонился, договорились', 'Дозвонился, думает', 'Перезвонить позже', 'Не дозвонился', 'Не интересно', 'Другое'];
@@ -11,7 +11,75 @@ export const CALL_RESULTS = ['Дозвонился, договорились', '
 async function call(client, deal, phone, btn) {
   await busy(btn, async () => {
     const r = await post('/api/calls', { client_id: client.id, deal_id: deal ? deal.id : null, phone });
+    if (r.mode === 'manual') return manualCall(client, r);
     toast('Соединяем…', r.message, { type: 'success', timeout: 10000 });
+  });
+}
+
+// ---------- ручной режим: звонки с SIM-карт компании ----------
+const LINE_KEY = 'crm_line';
+const isPhoneDevice = () => matchMedia('(pointer: coarse)').matches;
+
+// Выбор номера компании; последний выбранный запоминается на этом устройстве
+function lineSelect() {
+  if (!store.phone_lines.length) return null;
+  const s = h('select', { class: 'select' }, store.phone_lines.map((l) => h('option', { value: l.phone, text: (l.label ? l.label + ' · ' : '') + fmtPhone(l.phone) })));
+  try { const saved = localStorage.getItem(LINE_KEY); if (saved && store.phone_lines.some((l) => l.phone === saved)) s.value = saved; } catch (e) { /* приватный режим */ }
+  s.addEventListener('change', () => { try { localStorage.setItem(LINE_KEY, s.value); } catch (e) { /* приватный режим */ } });
+  return s;
+}
+
+const minutesInput = () => h('input', { class: 'input', type: 'number', min: 0, step: 1, inputmode: 'numeric', placeholder: 'Сколько минут (необязательно)' });
+
+function manualCall(client, r) {
+  const line = lineSelect();
+  const minutes = minutesInput();
+  const finish = (status, btn) => busy(btn, async () => {
+    await post(`/api/calls/${r.call.id}/finish`, { status, duration: minutes.value, line: line ? line.value : null });
+    m.close();
+  });
+  const talked = h('button', { class: 'btn primary', text: 'Поговорили' });
+  const noAnswer = h('button', { class: 'btn', text: 'Не дозвонился' });
+  talked.addEventListener('click', () => finish('answered', talked));
+  noAnswer.addEventListener('click', () => finish('missed', noAnswer));
+  const m = modal({
+    title: 'Звонок: ' + client.name,
+    body: [
+      h('a', { href: r.dial, class: 'call-number', text: fmtPhone(r.call.client_phone) }),
+      h('div', { class: 'muted sm', text: isPhoneDevice() ? 'Набор номера открылся на телефоне. После разговора вернитесь сюда и отметьте итог.' : 'Наберите этот номер с телефона компании, а после разговора отметьте итог.' }),
+      line ? h('div', { class: 'field' }, [h('label', { text: 'С какого номера звоните' }), line]) : null,
+      h('div', { class: 'field' }, [h('label', { text: 'Длительность разговора' }), minutes])
+    ],
+    actions: [noAnswer, talked]
+  });
+  if (isPhoneDevice()) location.href = r.dial;
+}
+
+// Входящий на SIM-карту компании: новый номер станет заявкой, известный откроет карточку клиента
+export function openIncomingCall() {
+  const phone = h('input', { class: 'input', type: 'tel', inputmode: 'tel', placeholder: '+996 … или 0…' });
+  const line = lineSelect();
+  const minutes = minutesInput();
+  const save = (status, btn) => busy(btn, async () => {
+    if (!phone.value.trim()) { phone.focus(); throw new Error('Введите номер клиента'); }
+    const { call: c } = await post('/api/calls/incoming', { phone: phone.value, status, duration: minutes.value, line: line ? line.value : null });
+    m.close();
+    toast(status === 'answered' ? 'Звонок записан' : 'Пропущенный записан', status === 'answered' ? 'Заполните итог разговора.' : 'Задача «перезвонить» поставлена ответственному.', { type: 'success' });
+    emit('deals-changed');
+    if (c && c.client_id) openCard(c.client_id, c.deal_id);
+  });
+  const answered = h('button', { class: 'btn primary', text: 'Поговорили' });
+  const missed = h('button', { class: 'btn', text: 'Пропущенный' });
+  answered.addEventListener('click', () => save('answered', answered));
+  missed.addEventListener('click', () => save('missed', missed));
+  const m = modal({
+    title: 'Входящий звонок',
+    body: [
+      h('div', { class: 'field' }, [h('label', { text: 'Номер клиента' }), phone]),
+      line ? h('div', { class: 'field' }, [h('label', { text: 'На какой номер компании звонили' }), line]) : null,
+      h('div', { class: 'field' }, [h('label', { text: 'Длительность разговора' }), minutes])
+    ],
+    actions: [missed, answered]
   });
 }
 

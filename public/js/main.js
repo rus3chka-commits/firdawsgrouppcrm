@@ -8,7 +8,7 @@ import { unlockAudio, soundOn, onSoundChange, playChime, browserNotify, askNotif
 import { startReminders, stopReminders } from './reminders.js';
 import { openCard, closeCard } from './views/card.js';
 import { VIEWS } from './views/index.js';
-import './calls.js';
+import { openIncomingCall } from './calls.js';
 import './messaging.js';
 
 const app = document.getElementById('app');
@@ -177,6 +177,7 @@ function renderTopbar() {
     h('div', { class: 'search' }, [icon('search'), input, results]),
     h('div', { class: 'spacer' }),
     isManager() ? renderOnlineToggle() : null,
+    store.features.telephony === 'manual' ? h('button', { class: 'btn', title: 'Записать входящий звонок на номер компании', onclick: openIncomingCall }, [icon('arrowIn'), h('span', { class: 'hide-mobile', text: 'Входящий' })]) : null,
     soundBtn,
     renderBell(),
     h('button', { class: 'btn primary', onclick: () => import('./views/newdeal.js').then((m) => m.openNewDeal()) }, [icon('plus'), h('span', { class: 'hide-mobile', text: 'Заявка' })])

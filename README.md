@@ -34,7 +34,7 @@ SQLITE_FILE=./data/demo.sqlite DEMO_PASSWORD=demo12345 npm run seed:demo
 SQLITE_FILE=./data/demo.sqlite npm start
 ```
 
-Без ключей провайдеров CRM работает в режиме имитации телефонии (`TELEPHONY_PROVIDER=mock`): кнопка «Позвонить» через 4 секунды «завершает» звонок, и появляется форма итога.
+Сейчас телефония работает в режиме SIM-карт компании (`TELEPHONY_PROVIDER=manual`, см. «Телефония»). Для разработки есть имитация (`mock`): кнопка «Позвонить» через 4 секунды «завершает» звонок, и появляется форма итога.
 
 ---
 
@@ -80,8 +80,9 @@ SQLITE_FILE=./data/demo.sqlite npm start
 | `PORT`, `NODE_ENV`, `PUBLIC_URL` | порт; `production` включает secure-cookie; публичный адрес (из него строятся адреса webhook) |
 | `DB_CLIENT`, `SQLITE_FILE`, `DATABASE_URL` | база: `sqlite` (файл) или `pg` (строка подключения) |
 | `ADMIN_LOGIN`, `ADMIN_PASSWORD`, `ADMIN_NAME` | первый администратор, создаётся один раз |
-| `TELEPHONY_PROVIDER` | `mock` или `zadarma` |
-| `ZADARMA_API_KEY`, `ZADARMA_API_SECRET`, `COMPANY_PHONE` | ключи Zadarma и общий номер |
+| `TELEPHONY_PROVIDER` | `manual` (SIM-карты компании), `zadarma` или `mock` |
+| `ZADARMA_API_KEY`, `ZADARMA_API_SECRET` | ключи Zadarma |
+| `COMPANY_PHONE` | номера компании через запятую, например `+996600686666,+996704686668` |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_CALLING_ENABLED` | WhatsApp Cloud API |
 | `INSTAGRAM_PAGE_ID`, `INSTAGRAM_ACCOUNT_ID`, `INSTAGRAM_PAGE_ACCESS_TOKEN`, `INSTAGRAM_VERIFY_TOKEN` | Instagram Messaging API |
 | `META_APP_SECRET`, `META_GRAPH_VERSION` | App Secret (им проверяется подпись webhook Meta) и версия Graph API |
@@ -160,6 +161,15 @@ SQLITE_FILE=./data/demo.sqlite npm start
 - `parseWebhook(req)` — разбор уведомлений провайдера в события `incoming` / `ended` / `recording`;
 - `webhookResponse(res, routing)` — ответ провайдеру (например, на какой внутренний номер направить входящий);
 - `getRecordingUrl(ref)` — ссылка на запись разговора.
+
+### SIM-карты компании без АТС (`TELEPHONY_PROVIDER=manual`)
+
+Временный режим, пока не подключён оператор с API. Звонки идут с обычных телефонов, CRM ведёт журнал.
+
+- **Исходящий.** «Позвонить» в карточке: на телефоне сразу открывается набор номера клиента, на компьютере номер показывается крупно. После разговора менеджер нажимает «Поговорили» (можно указать минуты) или «Не дозвонился», и появляется обычная форма итога.
+- **Входящий.** Кнопка «Входящий» вверху или «Записать входящий» в разделе «Звонки»: номер клиента, на какой номер компании звонили, «Поговорили» или «Пропущенный». Новый номер становится заявкой: при ответе она у ответившего, при пропуске уходит по правилам распределения. Известный номер попадает в карточку клиента. Для пропущенного ставится задача «перезвонить».
+- **Номера компании** берутся из `COMPANY_PHONE`. Названия («Основной», «O!») админ задаёт в «Настройки → Каналы». В журнале видно, с какого номера шёл звонок.
+- Записей разговоров и автоматического учёта в этом режиме нет. Они появятся с оператором, у которого есть API.
 
 ### Zadarma (рабочий вариант для разработки)
 

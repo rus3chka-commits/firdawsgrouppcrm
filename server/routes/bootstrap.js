@@ -5,6 +5,7 @@ const config = require('../config');
 const { requireAuth, publicUser } = require('../lib/auth');
 const { getSetting } = require('../lib/settings');
 const crm = require('../services/crm');
+const { getPhoneLines } = require('../services/calls');
 
 const router = express.Router();
 
@@ -19,9 +20,9 @@ function features() {
 }
 
 router.get('/', requireAuth, async (req, res) => {
-  const [users, stages, fields, distribution, sources] = await Promise.all([
+  const [users, stages, fields, distribution, sources, phoneLines] = await Promise.all([
     db('users').orderBy('name'), crm.getStages({ all: true }), crm.getDealFields({ all: true }),
-    getSetting('distribution'), getSetting('sources')
+    getSetting('distribution'), getSetting('sources'), getPhoneLines()
   ]);
   res.json({
     me: req.user,
@@ -30,6 +31,7 @@ router.get('/', requireAuth, async (req, res) => {
     fields,
     sla_minutes: distribution.sla_minutes,
     sources,
+    phone_lines: phoneLines,
     features: features()
   });
 });

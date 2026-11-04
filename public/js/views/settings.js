@@ -121,6 +121,33 @@ async function fieldsTab(root) {
   );
 }
 
+// Номера компании: название и номер каждой SIM-карты
+function linesEditor(initial) {
+  const list = initial.map((l) => ({ ...l }));
+  const box = h('div', { class: 'stack', style: { gap: '8px', marginTop: '10px' } });
+  const repaint = () => {
+    clear(box);
+    list.forEach((l, i) => box.appendChild(h('div', { class: 'row' }, [
+      h('input', { class: 'input', value: l.label, placeholder: 'Название, например «O!»', style: { maxWidth: '200px' }, oninput: (e) => { l.label = e.target.value; } }),
+      h('input', { class: 'input', type: 'tel', value: l.phone, placeholder: '+996 …', oninput: (e) => { l.phone = e.target.value; } }),
+      h('button', { class: 'btn ghost sm icon', title: 'Убрать номер', onclick: () => { list.splice(i, 1); repaint(); } }, [icon('close')])
+    ])));
+  };
+  repaint();
+  const save = h('button', { class: 'btn primary', text: 'Сохранить номера' });
+  save.addEventListener('click', () => busy(save, async () => {
+    const r = await put('/api/settings/phone-lines', { lines: list.filter((l) => String(l.phone).trim()) });
+    store.phone_lines = r.lines;
+    list.splice(0, list.length, ...r.lines.map((l) => ({ ...l })));
+    repaint();
+    toast('Номера сохранены', '', { type: 'success' });
+  }));
+  return h('div', { class: 'field', style: { marginTop: '10px' } }, [
+    h('span', { class: 'label', text: 'Номера компании' }), box,
+    h('div', { class: 'row', style: { marginTop: '8px' } }, [h('button', { class: 'btn sm', onclick: () => { list.push({ label: '', phone: '' }); repaint(); } }, [icon('plus'), 'Номер']), h('span', { class: 'grow' }), save])
+  ]);
+}
+
 // ---------- каналы ----------
 async function channelsTab(root) {
   const c = await get('/api/settings/channels');
@@ -133,10 +160,15 @@ async function channelsTab(root) {
   root.append(
     h('div', { class: 'alert info', style: { marginBottom: '14px' }, text: 'Ключи и токены хранятся только в файле .env на сервере и здесь не показываются. После изменения .env перезапустите сервер. Пошаговая настройка — в README.' }),
     h('div', { class: 'stack' }, [
-      card('Телефония', 'phone', status(c.telephony.configured && c.telephony.provider !== 'mock', 'Подключено', c.telephony.provider === 'mock' ? 'Режим имитации' : 'Нет ключей'), [
-        h('div', { class: 'muted sm', text: `Провайдер: ${c.telephony.provider}${c.telephony.company_phone ? ' · общий номер ' + c.telephony.company_phone : ''}. Меняется в TELEPHONY_PROVIDER.` }),
-        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для уведомлений АТС (webhook)' }), copy(c.telephony.webhook)])
-      ]),
+      c.telephony.provider === 'manual'
+        ? card('Телефония: SIM-карты компании', 'phone', status(true, 'Ручной режим'), [
+          h('div', { class: 'muted sm', text: 'Без АТС: «Позвонить» открывает набор номера на телефоне, итог отмечается в CRM. Входящие записываются кнопкой «Входящий». Когда подключите оператора с API, смените TELEPHONY_PROVIDER в .env.' }),
+          linesEditor(c.telephony.lines)
+        ])
+        : card('Телефония', 'phone', status(c.telephony.configured && c.telephony.provider !== 'mock', 'Подключено', c.telephony.provider === 'mock' ? 'Режим имитации' : 'Нет ключей'), [
+          h('div', { class: 'muted sm', text: `Провайдер: ${c.telephony.provider}${c.telephony.company_phone ? ' · общий номер ' + c.telephony.company_phone : ''}. Меняется в TELEPHONY_PROVIDER.` }),
+          h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для уведомлений АТС (webhook)' }), copy(c.telephony.webhook)])
+        ]),
       card('WhatsApp Business (Cloud API)', 'whatsapp', status(c.whatsapp.configured), [
         h('div', { class: 'row wrap sm' }, [status(c.whatsapp.signature, 'Подпись проверяется', 'Нет META_APP_SECRET'), status(c.whatsapp.verify_token, 'Verify token задан', 'Нет verify token'), status(c.whatsapp.calling, 'Calling API включён', 'Звонки — через wa.me')]),
         h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.whatsapp.webhook)])

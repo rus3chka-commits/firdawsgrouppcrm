@@ -10,7 +10,8 @@ const DEFAULTS = {
   distribution_state: { last_user_id: null },
   sales_plan: { month: '', team: { count: 0, amount: 0 }, managers: {} },
   sources: ['WhatsApp', 'Instagram', 'Звонок', 'Сайт', 'Рекомендация', 'Другое'],
-  bot: { enabled: false, service_url: '', notes: '' }
+  bot: { enabled: false, service_url: '', notes: '' },
+  phone_lines: null // номера компании [{ phone, label }]; пока не заданы — берутся из COMPANY_PHONE
 };
 
 async function getSetting(key) {

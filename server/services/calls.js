@@ -2,7 +2,8 @@
 const { db, insert } = require('../db');
 const { publish } = require('../lib/bus');
 const { normalizePhone } = require('../lib/phone');
-const { getSetting } = require('../lib/settings');
+const config = require('../config');
+const { getSetting, setSetting } = require('../lib/settings');
 const { now, HttpError, str } = require('../lib/util');
 const { getTelephony } = require('../providers/telephony');
 const { addEvent } = require('./timeline');
@@ -13,14 +14,39 @@ const crm = require('./crm');
 // Сколько минут после нажатия «Позвонить» событие провайдера сопоставляется с этим звонком
 const MATCH_WINDOW_MIN = 15;
 
-async function startCall(user, { clientId, dealId, phone }) {
+// Номера компании (SIM-карты). Пока админ их не сохранил — из COMPANY_PHONE через запятую.
+async function getPhoneLines() {
+  const saved = await getSetting('phone_lines');
+  if (Array.isArray(saved)) return saved;
+  return String(config.telephony.companyPhone || '').split(',').map(normalizePhone).filter(Boolean).map((phone) => ({ phone, label: '' }));
+}
+
+async function savePhoneLines(list) {
+  if (!Array.isArray(list) || list.length > 10) throw new HttpError(400, 'Нужен список номеров (не больше 10)');
+  const lines = [];
+  for (const l of list) {
+    const phone = normalizePhone(l && l.phone);
+    if (!phone) throw new HttpError(400, `Некорректный номер: ${(l && l.phone) || ''}`);
+    if (!lines.some((x) => x.phone === phone)) lines.push({ phone, label: str(l.label, 40) || '' });
+  }
+  return setSetting('phone_lines', lines);
+}
+
+async function checkLine(line) {
+  if (!line) return null;
+  const phone = normalizePhone(line);
+  if (!phone || !(await getPhoneLines()).some((l) => l.phone === phone)) throw new HttpError(400, 'Такого номера компании нет в настройках');
+  return phone;
+}
+
+async function startCall(user, { clientId, dealId, phone, line }) {
+  const provider = getTelephony();
   const me = await db('users').where({ id: user.id }).first();
-  if (!me.phone && !me.sip) throw new HttpError(400, 'Укажите свой телефон в профиле — на него придёт звонок, а потом вас соединят с клиентом');
+  if (!provider.isManual && !me.phone && !me.sip) throw new HttpError(400, 'Укажите свой телефон в профиле — на него придёт звонок, а потом вас соединят с клиентом');
   const clientPhone = normalizePhone(phone);
   if (!clientPhone) throw new HttpError(400, 'У клиента нет корректного номера');
   const owns = await db('client_phones').where({ client_id: clientId, phone: clientPhone }).first();
   if (!owns) throw new HttpError(400, 'Этот номер не принадлежит клиенту');
-  const provider = getTelephony();
   let result;
   try { result = await provider.makeCall({ manager: { phone: me.phone, sip: me.sip }, clientPhone }); }
   catch (e) { throw new HttpError(502, e.message); }
@@ -28,11 +54,47 @@ async function startCall(user, { clientId, dealId, phone }) {
   const row = {
     provider: provider.name, provider_call_id: result.providerCallId || null, client_id: clientId, deal_id: dealId || null,
     user_id: user.id, direction: 'out', channel: 'phone', client_phone: clientPhone, status: 'initiated', duration: 0,
-    started_at: t, created_at: t
+    line: await checkLine(line), started_at: t, created_at: t
   };
   row.id = await insert('calls', row);
   publish('client.changed', { clientId });
-  return row;
+  return { ...row, dial: result.dial || null };
+}
+
+// Ручной режим: менеджер отмечает, чем закончился звонок, который он набрал со своего телефона
+async function finishManual(user, callId, { status, duration, line }) {
+  const call = await db('calls').where({ id: Number(callId) }).first();
+  if (!call || call.provider !== 'manual') throw new HttpError(404, 'Звонок не найден');
+  if (call.user_id !== user.id) throw new HttpError(403, 'Это звонок другого сотрудника');
+  if (call.status !== 'initiated') throw new HttpError(409, 'Итог звонка уже отмечен');
+  const lineChecked = await checkLine(line);
+  if (lineChecked) await db('calls').where({ id: call.id }).update({ line: lineChecked });
+  await processEvents([{
+    type: 'ended', direction: 'out', providerCallId: call.provider_call_id, clientPhone: call.client_phone, userId: user.id,
+    status: status === 'answered' ? 'answered' : 'missed', duration: manualDuration(status, duration)
+  }]);
+  return db('calls').where({ id: call.id }).first();
+}
+
+// Ручной режим: входящий на SIM-карту компании. Новый номер → заявка, известный → в карточку клиента.
+async function logIncoming(user, { phone, status, duration, line }) {
+  if (!getTelephony().isManual) throw new HttpError(400, 'Входящие записываются вручную только в режиме звонков с SIM-карт');
+  const clientPhone = normalizePhone(phone);
+  if (!clientPhone) throw new HttpError(400, 'Некорректный номер клиента');
+  const lineChecked = await checkLine(line);
+  const providerCallId = 'manual-in-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  await processEvents([{
+    type: 'ended', direction: 'in', providerCallId, clientPhone, userId: user.id, line: lineChecked,
+    status: status === 'answered' ? 'answered' : 'missed', duration: manualDuration(status, duration)
+  }]);
+  return db('calls').where({ provider_call_id: providerCallId }).first();
+}
+
+// Длительность в ручном режиме — со слов менеджера, в минутах
+function manualDuration(status, minutes) {
+  if (status !== 'answered') return 0;
+  const m = Number(minutes);
+  return Number.isFinite(m) && m > 0 ? Math.min(Math.round(m * 60), 6 * 3600) : 0;
 }
 
 // Входящий начался: если включено закрепление, ведём звонок к менеджеру клиента
@@ -60,7 +122,8 @@ async function findCallForEvent(evt, phone) {
 
 async function handleEnded(evt) {
   const phone = normalizePhone(evt.clientPhone);
-  const manager = evt.managerSip ? await db('users').where({ sip: String(evt.managerSip) }).first() : null;
+  const manager = evt.userId ? await db('users').where({ id: evt.userId }).first()
+    : evt.managerSip ? await db('users').where({ sip: String(evt.managerSip) }).first() : null;
   let call = await findCallForEvent(evt, phone);
   const status = ['answered', 'missed', 'busy', 'failed'].includes(evt.status) ? evt.status : 'failed';
   const duration = Math.max(0, Number(evt.duration) || 0);
@@ -95,7 +158,7 @@ async function handleEnded(evt) {
   if (call) await db('calls').where({ id: call.id }).update(patch);
   else {
     patch.id = await insert('calls', {
-      ...patch, provider: getTelephony().name, direction: evt.direction === 'in' ? 'in' : 'out', channel: 'phone', client_phone: phone, created_at: ended
+      ...patch, provider: getTelephony().name, direction: evt.direction === 'in' ? 'in' : 'out', channel: 'phone', client_phone: phone, line: evt.line || null, created_at: ended
     });
   }
   call = await db('calls').where({ id: call ? call.id : patch.id }).first();
@@ -183,4 +246,4 @@ async function saveResult(user, callId, body) {
   return db('calls').where({ id: callId }).first();
 }
 
-module.exports = { startCall, processEvents, saveResult, RESULTS };
+module.exports = { startCall, finishManual, logIncoming, getPhoneLines, savePhoneLines, processEvents, saveResult, RESULTS };

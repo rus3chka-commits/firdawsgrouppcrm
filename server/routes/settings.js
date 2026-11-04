@@ -3,6 +3,7 @@ const express = require('express');
 const config = require('../config');
 const { db } = require('../db');
 const { getTelephony } = require('../providers/telephony');
+const calls = require('../services/calls');
 const { requireRole } = require('../lib/auth');
 const { getSetting, setSetting } = require('../lib/settings');
 const { HttpError } = require('../lib/util');
@@ -74,6 +75,7 @@ router.get('/channels', requireRole('admin'), async (req, res) => {
       provider: config.telephony.provider,
       configured: getTelephony().isConfigured(),
       company_phone: config.telephony.companyPhone,
+      lines: await calls.getPhoneLines(),
       webhook: base + '/webhooks/telephony'
     },
     whatsapp: {
@@ -87,6 +89,11 @@ router.get('/channels', requireRole('admin'), async (req, res) => {
     },
     site: { configured: !!config.siteLeadsSecret, endpoint: base + '/leads/incoming' }
   });
+});
+
+// Номера компании (SIM-карты), с которых звонят менеджеры
+router.put('/phone-lines', requireRole('admin'), async (req, res) => {
+  res.json({ lines: await calls.savePhoneLines(req.body.lines) });
 });
 
 // ---------- чат-бот (задел: логика бота не реализована) ----------
