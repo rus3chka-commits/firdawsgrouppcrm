@@ -1,0 +1,17 @@
+[Unit]
+Description=CRM Дастан Чайна
+After=network.target
+
+[Service]
+User=crm
+WorkingDirectory=/opt/crm
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/crm/data
+
+[Install]
+WantedBy=multi-user.target
