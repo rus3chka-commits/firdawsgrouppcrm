@@ -3,30 +3,26 @@ const config = require('../config');
 const { now, toJson } = require('../lib/util');
 const { hashPassword } = require('../lib/auth');
 
+// Воронка FIRDAWS GROUP (массажные кресла). Новые заявки попадают на первый рабочий этап.
 const STAGES = [
-  { name: 'Новая заявка', color: '#6aa9f0' },
-  { name: 'Квалификация', color: '#7cc3e8' },
-  { name: 'Подбор вариантов', color: '#8bb8f5' },
-  { name: 'Отправлено предложение', color: '#a3a8f0' },
-  { name: 'Договор и предоплата', color: '#5fc3a6', is_sale: true },
-  { name: 'Заказ у поставщика', color: '#6cc497', is_sale: true },
-  { name: 'В пути', color: '#e0b25c', is_sale: true },
-  { name: 'Таможня', color: '#e59f6b', is_sale: true },
-  { name: 'Выдача клиенту', color: '#4fb37d', is_sale: true, is_final: true },
-  { name: 'Отказ', color: '#e68a8a', kind: 'lost', is_final: true },
-  { name: 'Отложено', color: '#a8b3c2', kind: 'hold' }
+  { name: 'Необработанные', color: '#6aa9f0' },
+  { name: 'В работе', color: '#8bb8f5' },
+  { name: 'Недозвон', color: '#e0b25c' },
+  { name: 'Показ', color: '#a3a8f0' },
+  { name: 'Сделка', color: '#4fb37d', is_sale: true, is_final: true },
+  { name: 'Долговой ящик', color: '#a8b3c2', kind: 'hold' }
 ];
 
+// Поля карточки сделки. Значения brand и budget_usd копируются в колонки deals для фильтров.
 const DEAL_FIELDS = [
-  { key: 'brand', label: 'Марка', type: 'text' },
-  { key: 'model', label: 'Модель', type: 'text' },
-  { key: 'year', label: 'Год', type: 'number' },
-  { key: 'fuel', label: 'Тип топлива', type: 'select', options: ['Бензин', 'Дизель', 'Гибрид', 'Электро'] },
-  { key: 'body', label: 'Тип кузова', type: 'select', options: ['Седан', 'Кроссовер', 'Внедорожник', 'Хэтчбек', 'Универсал', 'Минивэн', 'Пикап', 'Купе'] },
-  { key: 'color', label: 'Цвет', type: 'text' },
+  { key: 'brand', label: 'Модель кресла', type: 'text' },
   { key: 'budget_usd', label: 'Бюджет, $', type: 'number' },
-  { key: 'delivery_city', label: 'Город доставки', type: 'text' },
-  { key: 'requirements', label: 'Комментарий по требованиям', type: 'textarea' }
+  { key: 'payment', label: 'Оплата', type: 'select', options: ['Наличные', 'Перевод', 'Рассрочка', 'Кредит'] },
+  { key: 'show_type', label: 'Формат показа', type: 'select', options: ['В шоуруме', 'Выезд к клиенту', 'Видео онлайн'] },
+  { key: 'show_at', label: 'Дата и время показа', type: 'text' },
+  { key: 'address', label: 'Адрес доставки / показа', type: 'text' },
+  { key: 'for_whom', label: 'Для кого кресло', type: 'text' },
+  { key: 'requirements', label: 'Пожелания (спина, шея, рост и т. п.)', type: 'textarea' }
 ];
 
 async function ensureDefaults(db, log = console) {

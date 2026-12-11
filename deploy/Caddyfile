@@ -1,8 +1,0 @@
-# HTTPS-сертификат Caddy получает и продлевает сам (Let's Encrypt)
-{HOST} {
-	encode gzip
-	reverse_proxy 127.0.0.1:3000 {
-		# SSE (/api/stream): события в реальном времени отдаются без буферизации
-		flush_interval -1
-	}
-}

@@ -7,6 +7,7 @@ const { assertClient } = require('../services/access');
 const { addEvent } = require('../services/timeline');
 const { getTelephony } = require('../providers/telephony');
 const calls = require('../services/calls');
+const recordings = require('../services/recordings');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -17,7 +18,10 @@ router.post('/', async (req, res) => {
   if (!clientId) throw new HttpError(400, 'Не указан клиент');
   await assertClient(req.user, clientId);
   const call = await calls.startCall(req.user, { clientId, dealId: intOrNull(req.body.deal_id), phone: req.body.phone, line: req.body.line });
-  if (getTelephony().isManual) return res.status(201).json({ call, mode: 'manual', dial: call.dial, lines: await calls.getPhoneLines() });
+  const provider = getTelephony();
+  if (provider.isManual) return res.status(201).json({ call, mode: 'manual', dial: call.dial, lines: await calls.getPhoneLines() });
+  // АТС без callback: менеджер набирает номер с SIP-телефона, итог и запись придут от АТС
+  if (call.dial) return res.status(201).json({ call, mode: 'dial', dial: call.dial });
   res.status(201).json({ call, mode: 'callback', message: 'Сейчас вам позвонят. Возьмите трубку — и вас соединят с клиентом.' });
 });
 
@@ -77,6 +81,8 @@ router.get('/:id/recording', async (req, res) => {
   if (!call) throw new HttpError(404, 'Звонок не найден');
   if (!seesAll(req.user) && call.user_id !== req.user.id) throw new HttpError(403, 'Нет доступа к записи');
   if (!call.recording_ref) throw new HttpError(404, 'Записи нет');
+  const file = recordings.filePath(call.recording_ref);
+  if (file) return res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=3600' } });
   let url;
   try { url = await getTelephony().getRecordingUrl(call.recording_ref); } catch (e) { throw new HttpError(502, e.message); }
   if (!url) throw new HttpError(404, 'Провайдер не отдал запись');

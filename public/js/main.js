@@ -24,7 +24,7 @@ function renderLogin(message) {
   const password = h('input', { class: 'input', id: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Войти', style: { width: '100%', height: '40px' } });
   const form = h('form', { class: 'card stack', novalidate: true }, [
-    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'ДЧ' }), h('div', null, ['Дастан Чайна', h('small', { text: 'CRM отдела продаж' })])]),
+    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'FG' }), h('div', null, ['FIRDAWS GROUP', h('small', { text: 'CRM отдела продаж' })])]),
     h('h1', { text: 'Вход', style: { fontSize: '20px', margin: '12px 0 0' } }),
     h('div', { class: 'field' }, [h('label', { for: 'login', text: 'Логин' }), login]),
     h('div', { class: 'field' }, [h('label', { for: 'password', text: 'Пароль' }), password]),
@@ -87,7 +87,7 @@ function renderShell() {
   clear(app);
   navBox = h('nav', { class: 'stack', style: { gap: '2px' } });
   const sidebar = h('aside', { class: 'sidebar' }, [
-    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'ДЧ' }), h('div', null, ['Дастан Чайна', h('small', { text: ROLE_NAMES[store.me.role] })])]),
+    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'FG' }), h('div', null, ['FIRDAWS GROUP', h('small', { text: ROLE_NAMES[store.me.role] })])]),
     navBox,
     h('div', { class: 'sidebar-foot' }, [
       h('div', { class: 'nav-item', onclick: openProfile }, [h('span', { class: 'avatar', text: initials(store.me.name) }), h('span', { class: 'grow', text: store.me.name })]),
@@ -142,7 +142,7 @@ function renderNav() {
 
 function renderTopbar() {
   const results = h('div', { class: 'dropdown', hidden: true, style: { left: 0, right: 'auto', width: '100%' } });
-  const input = h('input', { class: 'input', type: 'search', placeholder: 'Поиск: имя, телефон, марка, @instagram', 'aria-label': 'Поиск' });
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Поиск: имя, телефон, модель кресла, @instagram', 'aria-label': 'Поиск' });
   let t = null;
   input.addEventListener('input', () => {
     clearTimeout(t);
@@ -156,7 +156,7 @@ function renderTopbar() {
         for (const d of deals.slice(0, 8)) {
           results.appendChild(h('div', { class: 'item', onclick: () => { results.hidden = true; openCard(d.client_id, d.id); } }, [
             h('div', { text: d.client.name, style: { fontWeight: 600 } }),
-            h('div', { class: 'sm muted', text: [d.client.phones[0], [d.fields.brand, d.fields.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') })
+            h('div', { class: 'sm muted', text: [d.client.phones[0], d.fields.brand].filter(Boolean).join(' · ') })
           ]));
         }
         if (deals.length > 8) results.appendChild(h('a', { class: 'item', href: '#/deals?q=' + encodeURIComponent(q), text: `Все результаты (${deals.length})`, onclick: () => { results.hidden = true; } }));

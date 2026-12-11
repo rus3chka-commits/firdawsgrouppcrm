@@ -67,6 +67,16 @@ router.put('/plan', requireRole('rop', 'admin'), async (req, res) => {
   res.json({ plan });
 });
 
+// Сотрудники облачной АТС (Билайн): логины, чтобы вписать их сотрудникам CRM
+router.get('/pbx-accounts', requireRole('admin'), async (req, res) => {
+  const provider = getTelephony();
+  if (typeof provider.listAccounts !== 'function') throw new HttpError(400, 'Эта телефония не отдаёт список сотрудников');
+  let accounts;
+  try { accounts = await provider.listAccounts(); } catch (e) { throw new HttpError(502, e.message); }
+  const users = await db('users').where({ active: true }).select('id', 'name', 'sip');
+  res.json({ accounts: accounts.map((a) => ({ ...a, user: users.find((u) => u.sip && [a.login, a.ext, a.telnum].includes(u.sip)) || null })) });
+});
+
 // ---------- каналы (только просмотр: ключи лежат в .env) ----------
 router.get('/channels', requireRole('admin'), async (req, res) => {
   const base = config.publicUrl + '/api';
@@ -76,7 +86,10 @@ router.get('/channels', requireRole('admin'), async (req, res) => {
       configured: getTelephony().isConfigured(),
       company_phone: config.telephony.companyPhone,
       lines: await calls.getPhoneLines(),
-      webhook: base + '/webhooks/telephony'
+      webhook: base + '/webhooks/telephony',
+      recording_upload: base + '/webhooks/telephony/recording',
+      callback: !!config.telephony.pbx.callbackUrl,
+      recordings_download: config.recordings.download
     },
     whatsapp: {
       configured: !!(config.whatsapp.phoneNumberId && config.whatsapp.accessToken),

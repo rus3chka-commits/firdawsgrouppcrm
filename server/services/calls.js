@@ -10,6 +10,7 @@ const { addEvent } = require('./timeline');
 const { notify } = require('./notify');
 const leads = require('./leads');
 const crm = require('./crm');
+const recordings = require('./recordings');
 
 // Сколько минут после нажатия «Позвонить» событие провайдера сопоставляется с этим звонком
 const MATCH_WINDOW_MIN = 15;
@@ -42,7 +43,7 @@ async function checkLine(line) {
 async function startCall(user, { clientId, dealId, phone, line }) {
   const provider = getTelephony();
   const me = await db('users').where({ id: user.id }).first();
-  if (!provider.isManual && !me.phone && !me.sip) throw new HttpError(400, 'Укажите свой телефон в профиле — на него придёт звонок, а потом вас соединят с клиентом');
+  if (!provider.isManual && !provider.dialsFromDevice && !me.phone && !me.sip) throw new HttpError(400, 'Укажите свой телефон в профиле — на него придёт звонок, а потом вас соединят с клиентом');
   const clientPhone = normalizePhone(phone);
   if (!clientPhone) throw new HttpError(400, 'У клиента нет корректного номера');
   const owns = await db('client_phones').where({ client_id: clientId, phone: clientPhone }).first();
@@ -107,12 +108,20 @@ async function routeIncoming(evt) {
   return owner && owner.sip ? { redirectSip: owner.sip } : null;
 }
 
+// АТС спрашивает, кто звонит: имя клиента для экрана телефона и его менеджер (логин в АТС) для перевода звонка
+async function contactInfo(evt) {
+  const client = await crm.findClientByPhone(evt.clientPhone);
+  if (!client) return { contact: {} };
+  const owner = client.owner_id ? await db('users').where({ id: client.owner_id, active: true }).first('sip') : null;
+  return { contact: { contact_name: client.name, ...(owner && owner.sip ? { responsible: owner.sip } : {}) } };
+}
+
 async function findCallForEvent(evt, phone) {
   if (evt.providerCallId) {
     const byId = await db('calls').where({ provider_call_id: String(evt.providerCallId) }).first();
     if (byId) return byId;
   }
-  // Callback-звонок Zadarma: id приходит только в уведомлении, ищем недавний «initiated» на этот номер
+  // Callback-звонок Zadarma или набор с SIP-телефона (АТС): id приходит только в уведомлении — ищем недавний «initiated» на этот номер
   if (evt.direction === 'out' && phone) {
     const since = new Date(Date.now() - MATCH_WINDOW_MIN * 60000).toISOString();
     return db('calls').where({ client_phone: phone, direction: 'out', status: 'initiated' }).where('created_at', '>=', since).orderBy('id', 'desc').first();
@@ -123,7 +132,7 @@ async function findCallForEvent(evt, phone) {
 async function handleEnded(evt) {
   const phone = normalizePhone(evt.clientPhone);
   const manager = evt.userId ? await db('users').where({ id: evt.userId }).first()
-    : evt.managerSip ? await db('users').where({ sip: String(evt.managerSip) }).first() : null;
+    : evt.managerSip || evt.managerAlt ? await db('users').whereIn('sip', [evt.managerSip, evt.managerAlt].filter(Boolean).map(String)).first() : null;
   let call = await findCallForEvent(evt, phone);
   const status = ['answered', 'missed', 'busy', 'failed'].includes(evt.status) ? evt.status : 'failed';
   const duration = Math.max(0, Number(evt.duration) || 0);
@@ -153,7 +162,8 @@ async function handleEnded(evt) {
   const patch = {
     provider_call_id: evt.providerCallId ? String(evt.providerCallId) : call && call.provider_call_id,
     client_id: clientId, deal_id: dealId, user_id: userId, status, duration,
-    recording_ref: evt.recordingRef || (call && call.recording_ref) || null, started_at: (call && call.started_at) || startedAt, ended_at: ended
+    // Уже сохранённый в CRM файл записи не меняем на ссылку
+    recording_ref: (call && recordings.filePath(call.recording_ref) ? call.recording_ref : evt.recordingRef || (call && call.recording_ref)) || null, started_at: (call && call.started_at) || startedAt, ended_at: ended
   };
   if (call) await db('calls').where({ id: call.id }).update(patch);
   else {
@@ -162,6 +172,7 @@ async function handleEnded(evt) {
     });
   }
   call = await db('calls').where({ id: call ? call.id : patch.id }).first();
+  recordings.downloadLater(call.id, call.recording_ref);
 
   if (status === 'answered' && dealId) await leads.markFirstResponse(dealId);
 
@@ -195,7 +206,9 @@ async function handleRecording(evt) {
   if (!evt.providerCallId) return;
   const call = await db('calls').where({ provider_call_id: String(evt.providerCallId) }).first();
   if (!call) return;
+  if (recordings.filePath(call.recording_ref)) return;
   await db('calls').where({ id: call.id }).update({ recording_ref: evt.recordingRef });
+  recordings.downloadLater(call.id, evt.recordingRef);
   if (call.client_id) publish('client.changed', { clientId: call.client_id });
 }
 
@@ -211,6 +224,7 @@ async function processEvents(events, { dedupPrefix } = {}) {
       await db('inbound_dedup').insert({ key, created_at: now() });
     }
     if (evt.type === 'incoming') routing = (await routeIncoming(evt)) || routing;
+    else if (evt.type === 'contact') routing = await contactInfo(evt);
     else if (evt.type === 'ended') await handleEnded(evt);
     else if (evt.type === 'recording') await handleRecording(evt);
   }

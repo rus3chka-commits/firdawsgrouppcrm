@@ -126,7 +126,7 @@ const igMessage = (sender, mid, text, extra = {}) => ({
 
 let igClient;
 test('Instagram: сообщение из рилса создаёт заявку с источником и профилем', async () => {
-  const body = igMessage('IGSID-1', 'mid.1', 'Хочу такую же машину', { attachments: [{ type: 'ig_reel', payload: { url: 'https://instagram.com/reel/abc' } }] });
+  const body = igMessage('IGSID-1', 'mid.1', 'Хочу такое же кресло', { attachments: [{ type: 'ig_reel', payload: { url: 'https://instagram.com/reel/abc' } }] });
   assert.equal((await signed('/api/webhooks/instagram', body)).status, 200);
   const c = await db('clients').where({ instagram_id: 'IGSID-1' }).first();
   igClient = c.id;
@@ -178,21 +178,23 @@ test('сайт: без ключа заявка не принимается', asy
   assert.equal((await anon().post('/api/leads/incoming').set('X-Api-Key', 'wrong').send({ phone: '0555 333 444' })).status, 401);
 });
 
-test('сайт: заявка с UTM-метками и полями машины', async () => {
+test('сайт: заявка с UTM-метками и полями кресла', async () => {
   const r = await anon().post('/api/leads/incoming').set('X-Api-Key', 'site-secret').send({
-    name: 'Чолпон', phone: '0555 333 444', brand: 'BYD', model: 'Han', budget: '33000', body: 'Неизвестный кузов',
-    message: 'Перезвоните после 18:00', page: '/catalog/byd-han', utm_source: 'instagram', utm_medium: 'cpc', utm_campaign: 'november'
+    name: 'Чолпон', phone: '0555 333 444', model: 'Royal 4D', budget: '3300', payment: 'Бартер', show_type: 'Выезд к клиенту',
+    message: 'Перезвоните после 18:00', page: '/catalog/royal-4d', utm_source: 'instagram', utm_medium: 'cpc', utm_campaign: 'november'
   });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const deal = await db('deals').where({ id: r.body.deal_id }).first();
   assert.equal(deal.source, 'site');
   const sd = JSON.parse(deal.source_details);
   assert.deepEqual(sd.utm, { utm_source: 'instagram', utm_medium: 'cpc', utm_campaign: 'november' });
-  assert.equal(sd.page, '/catalog/byd-han');
+  assert.equal(sd.page, '/catalog/royal-4d');
   const f = JSON.parse(deal.fields);
-  assert.equal(f.brand, 'BYD');
-  assert.equal(f.budget_usd, 33000);
-  assert.equal(f.body, undefined, 'неверное значение поля отброшено, заявка не потеряна');
+  assert.equal(f.brand, 'Royal 4D', 'model — синоним brand');
+  assert.equal(f.budget_usd, 3300);
+  assert.equal(f.show_type, 'Выезд к клиенту');
+  assert.equal(f.payment, undefined, 'неверное значение поля отброшено, заявка не потеряна');
+  assert.equal(f.utm_source, undefined, 'служебные ключи в поля не попадают');
   assert.ok(await db('messages').where({ client_id: r.body.client_id, channel: 'site', text: 'Перезвоните после 18:00' }).first());
 });
 

@@ -59,7 +59,7 @@ test('бот пишет в диалоге в режиме bot; в режиме h
   await setSetting('bot', { enabled: true, service_url: '', notes: '' });
   assert.equal((await bot('post', '/api/bot/messages').send({ conversation_id: convId, text: 'Привет' })).status, 409);
   await db('conversations').where({ id: convId }).update({ mode: 'bot' });
-  const r = await bot('post', '/api/bot/messages').send({ conversation_id: convId, text: 'Здравствуйте! Какую машину ищете?' });
+  const r = await bot('post', '/api/bot/messages').send({ conversation_id: convId, text: 'Здравствуйте! Какое кресло вас интересует?' });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const m = await db('messages').where({ id: r.body.message.id }).first();
   assert.equal(m.author_type, 'bot');

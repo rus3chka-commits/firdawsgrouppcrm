@@ -1,17 +1,20 @@
+# Служба-шаблон: одна копия на каждую CRM. systemctl status crm@firdaws
 [Unit]
-Description=CRM Дастан Чайна
+Description=CRM %i
 After=network.target
 
 [Service]
 User=crm
-WorkingDirectory=/opt/crm
+WorkingDirectory=/srv/crm/%i
 ExecStart=/usr/bin/node server/index.js
 Restart=always
 RestartSec=3
 Environment=NODE_ENV=production
 NoNewPrivileges=true
 ProtectSystem=full
-ReadWritePaths=/opt/crm/data
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/crm/%i/data
 
 [Install]
 WantedBy=multi-user.target

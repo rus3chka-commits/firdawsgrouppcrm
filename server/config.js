@@ -12,6 +12,8 @@ module.exports = {
   port: Number(env.PORT) || 3000,
   isProd: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
+  // Cookie только по HTTPS. В production по умолчанию да; COOKIE_SECURE=false — для работы по http внутри офисной сети
+  cookieSecure: env.COOKIE_SECURE === undefined || env.COOKIE_SECURE === '' ? env.NODE_ENV === 'production' : bool(env.COOKIE_SECURE),
   publicUrl: (env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, ''),
   sessionTtlHours: Number(env.SESSION_TTL_HOURS) || 168,
 
@@ -30,7 +32,19 @@ module.exports = {
   telephony: {
     provider: env.TELEPHONY_PROVIDER || 'mock',
     companyPhone: env.COMPANY_PHONE || '',
-    zadarma: { key: env.ZADARMA_API_KEY || '', secret: env.ZADARMA_API_SECRET || '' }
+    zadarma: { key: env.ZADARMA_API_KEY || '', secret: env.ZADARMA_API_SECRET || '' },
+    // Любая АТС с HTTP-уведомлениями (Asterisk, FreePBX, Yeastar, облачные АТС)
+    pbx: { secret: env.PBX_WEBHOOK_SECRET || '', callbackUrl: env.PBX_CALLBACK_URL || '' },
+    // Облачная АТС Билайн (vats.beeline.kg): адрес и ключ API из веб-кабинета, ключ CRM — придумываете сами
+    beeline: { apiUrl: env.BEELINE_API_URL || '', apiToken: env.BEELINE_API_TOKEN || '', crmToken: env.BEELINE_CRM_TOKEN || '' }
+  },
+
+  // Записи разговоров: CRM скачивает их из АТС к себе, чтобы они не пропали
+  recordings: {
+    dir: path.resolve(root, env.RECORDINGS_DIR || './data/recordings'),
+    download: env.RECORDINGS_DOWNLOAD === undefined || env.RECORDINGS_DOWNLOAD === '' ? true : bool(env.RECORDINGS_DOWNLOAD),
+    auth: env.PBX_RECORDINGS_AUTH || '',
+    maxMb: Number(env.RECORDINGS_MAX_MB) || 200
   },
 
   meta: {

@@ -6,7 +6,7 @@ let team, stages;
 test.before(async () => {
   team = await setupTeam();
   stages = (await team.admin.get('/api/pipeline')).body.stages;
-  const sale = stages.find((s) => s.name === 'Договор и предоплата').id;
+  const sale = stages.find((s) => s.name === 'Сделка').id;
   // m1: 2 заявки, одна продана; m2: 1 заявка; одна в пуле из Instagram
   const a = await team.m1.post('/api/deals').send({ name: 'А', phones: ['0700 100 001'], source: 'whatsapp', fields: { budget_usd: 30000 } });
   await team.m1.post('/api/deals').send({ name: 'Б', phones: ['0700 100 002'], source: 'site' });
@@ -34,7 +34,7 @@ test('сводка РОПа: заявки, продажи, конверсия, �
   const wa = r.by_source.find((x) => x.source === 'whatsapp');
   assert.equal(wa.leads, 2);
   assert.equal(wa.sold, 1);
-  assert.ok(r.funnel.length >= 9);
+  assert.equal(r.funnel.length, 6);
 });
 
 test('менеджер видит только свою статистику', async () => {

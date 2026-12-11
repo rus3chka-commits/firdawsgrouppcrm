@@ -1,4 +1,4 @@
-// Панель фильтров: менеджер, источник, марка, бюджет, тег, период, этап.
+// Панель фильтров: менеджер, источник, модель кресла, бюджет, тег, период, этап.
 // Значения хранятся в объекте state, при изменении вызывается onChange.
 import { h } from '../dom.js';
 import { get } from '../api.js';
@@ -66,7 +66,7 @@ export function filterBar(state, onChange, { stage = false } = {}) {
     stage ? sel('stage', [['', 'Все этапы'], ...activeStages().map((s) => [String(s.id), s.name])], 'Этап') : null,
     sel('owner', owners, 'Ответственный'),
     sel('source', [['', 'Все источники'], ...Object.entries(SOURCE_NAMES)], 'Источник'),
-    inp('brand', { placeholder: 'Марка', 'aria-label': 'Марка', style: { width: '120px', minWidth: 0 } }),
+    inp('brand', { placeholder: 'Модель кресла', 'aria-label': 'Модель кресла', style: { width: '120px', minWidth: 0 } }),
     inp('budget_min', { class: 'input num', type: 'number', min: 0, placeholder: 'Бюджет от $', 'aria-label': 'Бюджет от' }),
     inp('budget_max', { class: 'input num', type: 'number', min: 0, placeholder: 'до $', 'aria-label': 'Бюджет до' }),
     tagSel,

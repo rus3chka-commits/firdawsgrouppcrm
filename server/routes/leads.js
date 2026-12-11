@@ -38,8 +38,11 @@ router.post('/incoming', async (req, res) => {
     ...(b.form ? { form: str(b.form, 100) } : {}),
     ...(b.campaign ? { campaign: str(b.campaign, 200) } : {})
   };
+  // Любое поле карточки сделки передаётся по своему ключу (см. «Настройки → Поля сделки»);
+  // неизвестные ключи отбрасывает cleanFields. model — синоним brand («Модель кресла»).
   const fields = {};
-  for (const k of ['brand', 'model', 'year', 'fuel', 'body', 'color', 'delivery_city', 'requirements']) if (b[k]) fields[k] = b[k];
+  for (const [k, v] of Object.entries(b)) if (v !== '' && v != null && typeof v !== 'object') fields[k] = v;
+  if (!fields.brand && b.model) fields.brand = b.model;
   if (b.budget || b.budget_usd) fields.budget_usd = b.budget_usd || b.budget;
 
   const lead = await leads.intake({ channel: 'site', phone, name: b.name, city: b.city, sourceDetails, fields: await safeFields(fields) });

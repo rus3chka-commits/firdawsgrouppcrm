@@ -15,7 +15,7 @@ export function openNewDeal() {
     h('option', { value: 'pool', text: 'Общий пул' }), h('option', { value: store.me.id, text: 'Себе' }),
     ...managers().map((u) => h('option', { value: u.id, text: u.name + (u.online ? ' · на линии' : '') }))
   ]) : null;
-  const quick = ['brand', 'model', 'budget_usd'].map((k) => activeFields().find((f) => f.key === k)).filter(Boolean);
+  const quick = ['brand', 'budget_usd'].map((k) => activeFields().find((f) => f.key === k)).filter(Boolean);
   const inputs = Object.fromEntries(quick.map((f) => [f.key, h('input', { class: 'input', type: f.type === 'number' ? 'number' : 'text', min: 0 })]));
   const comment = h('textarea', { class: 'textarea', rows: 2, placeholder: 'Что хочет клиент' });
   const save = h('button', { class: 'btn primary', text: 'Создать заявку' });

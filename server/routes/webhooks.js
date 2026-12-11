@@ -6,6 +6,8 @@ const meta = require('../providers/meta');
 const whatsapp = require('../providers/whatsapp');
 const instagram = require('../providers/instagram');
 const calls = require('../services/calls');
+const recordings = require('../services/recordings');
+const { db } = require('../db');
 const messaging = require('../services/messaging');
 const crm = require('../services/crm');
 
@@ -20,6 +22,23 @@ async function telephony(req, res) {
   const routing = await calls.processEvents(parsed.events, { dedupPrefix: provider.name });
   provider.webhookResponse(res, routing);
 }
+// АТС загружает файл записи: POST /api/webhooks/telephony/recording?call_id=<id звонка в АТС>
+// Тело — сам аудиофайл (Content-Type: audio/wav, audio/mpeg и т. п.), ключ — как у событий (X-Api-Key или ?key=)
+router.post('/telephony/recording', express.raw({ type: () => true, limit: config.recordings.maxMb + 'mb' }), async (req, res) => {
+  const provider = getTelephony();
+  if (typeof provider.checkKey !== 'function' || !provider.checkKey(req)) return res.status(403).json({ error: 'Неверный ключ' });
+  const callId = String(req.query.call_id || req.query.callid || req.query.uniqueid || req.get('X-Call-Id') || '').trim();
+  if (!callId) return res.status(400).json({ error: 'Не указан call_id' });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) {
+    return res.status(400).json({ error: 'Нет файла: отправьте аудио телом запроса с заголовком Content-Type: audio/…' });
+  }
+  const call = await db('calls').where({ provider_call_id: callId }).first();
+  // Звонка ещё нет — АТС может повторить загрузку после события end
+  if (!call) return res.status(404).json({ error: 'Звонок с таким call_id не найден. Сначала отправьте событие end.' });
+  await recordings.saveBuffer(call.id, req.body, { contentType: req.get('Content-Type'), name: req.query.name || req.query.file });
+  res.json({ ok: true, call_id: call.id });
+});
+
 router.get('/telephony', telephony);
 router.post('/telephony', telephony);
 

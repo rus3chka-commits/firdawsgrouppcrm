@@ -112,7 +112,7 @@ async function fieldsTab(root) {
     await fieldsTab(root);
   }));
   root.append(
-    h('p', { class: 'muted', style: { marginBottom: '12px' }, text: 'Поля карточки сделки. Выключенное поле скрывается, но данные в старых заявках сохраняются. Поля «Марка» (brand) и «Бюджет» (budget_usd) используются в фильтрах.' }),
+    h('p', { class: 'muted', style: { marginBottom: '12px' }, text: 'Поля карточки сделки. Выключенное поле скрывается, но данные в старых заявках сохраняются. Поля «Модель кресла» (brand) и «Бюджет» (budget_usd) используются в фильтрах.' }),
     box,
     h('div', { class: 'row', style: { marginTop: '12px' } }, [
       h('button', { class: 'btn', onclick: () => { list.push({ key: '', label: '', type: 'text', active: true, options: '' }); repaint(); } }, [icon('plus'), 'Добавить поле']),
@@ -152,6 +152,19 @@ function linesEditor(initial) {
 async function channelsTab(root) {
   const c = await get('/api/settings/channels');
   const status = (ok, okText = 'Подключено', noText = 'Не подключено') => h('span', { class: 'badge ' + (ok ? 'success' : 'warning'), text: ok ? okText : noText });
+  // Сотрудники АТС и с кем из CRM они связаны
+  const pbxAccounts = () => {
+    const box = h('div', { style: { marginTop: '8px' } });
+    const btn = h('button', { class: 'btn sm', text: 'Показать сотрудников АТС', onclick: () => busy(btn, async () => {
+      const { accounts } = await get('/api/settings/pbx-accounts');
+      box.replaceChildren(h('table', { class: 'table' }, [
+        h('tr', null, ['Логин в АТС', 'Имя', 'Внутр. номер', 'Сотрудник CRM'].map((t) => h('th', { text: t }))),
+        ...accounts.map((a) => h('tr', null, [h('td', { text: a.login }), h('td', { text: a.name }), h('td', { text: a.ext || '—' }), h('td', { class: a.user ? '' : 'muted', text: a.user ? a.user.name : 'не связан' })]))
+      ]));
+    }) });
+    box.append(btn);
+    return box;
+  };
   const copy = (text) => h('div', { class: 'row' }, [
     h('input', { class: 'input', value: text, readonly: true, onclick: (e) => e.target.select() }),
     h('button', { class: 'btn sm', text: 'Копировать', onclick: () => navigator.clipboard && navigator.clipboard.writeText(text).then(() => toast('Скопировано')) })
@@ -164,6 +177,22 @@ async function channelsTab(root) {
         ? card('Телефония: SIM-карты компании', 'phone', status(true, 'Ручной режим'), [
           h('div', { class: 'muted sm', text: 'Без АТС: «Позвонить» открывает набор номера на телефоне, итог отмечается в CRM. Входящие записываются кнопкой «Входящий». Когда подключите оператора с API, смените TELEPHONY_PROVIDER в .env.' }),
           linesEditor(c.telephony.lines)
+        ])
+        : c.telephony.provider === 'beeline'
+        ? card('Телефония: облачная АТС Билайн', 'phone', status(c.telephony.configured, 'Подключено', 'Нет ключей BEELINE_* в .env'), [
+          h('div', { class: 'muted sm', text: 'Звонки, записи разговоров и звонок клиенту из CRM. В веб-кабинете АТС: «Интеграция с CRM» → «Другая CRM (REST API)» — вставьте адрес ниже и ключ CRM (BEELINE_CRM_TOKEN). Каждому сотруднику CRM укажите его логин в АТС в поле «Внутренний номер АТС».' }),
+          h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес CRM для АТС' }), copy(c.telephony.webhook)]),
+          pbxAccounts()
+        ])
+        : c.telephony.provider === 'pbx'
+        ? card('Телефония: АТС с записью разговоров', 'phone', status(c.telephony.configured, 'Подключено', 'Нет PBX_WEBHOOK_SECRET'), [
+          h('div', { class: 'row wrap sm' }, [
+            status(c.telephony.recordings_download, 'Записи хранятся в CRM', 'Записи — по ссылке АТС'),
+            status(c.telephony.callback, 'Звонок через АТС (callback)', 'Менеджер звонит с SIP-телефона')
+          ]),
+          h('div', { class: 'muted sm', style: { marginTop: '8px' }, text: 'АТС отправляет события звонков (start / end / record) на этот адрес с ключом PBX_WEBHOOK_SECRET в заголовке X-Api-Key или параметре ?key=. У каждого менеджера в «Сотрудниках» укажите его внутренний номер АТС.' }),
+          h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для событий АТС (webhook)' }), copy(c.telephony.webhook)]),
+          h('div', { class: 'field' }, [h('label', { text: 'Адрес для загрузки файла записи (?call_id=…)' }), copy(c.telephony.recording_upload)])
         ])
         : card('Телефония', 'phone', status(c.telephony.configured && c.telephony.provider !== 'mock', 'Подключено', c.telephony.provider === 'mock' ? 'Режим имитации' : 'Нет ключей'), [
           h('div', { class: 'muted sm', text: `Провайдер: ${c.telephony.provider}${c.telephony.company_phone ? ' · общий номер ' + c.telephony.company_phone : ''}. Меняется в TELEPHONY_PROVIDER.` }),
@@ -178,7 +207,7 @@ async function channelsTab(root) {
         h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.instagram.webhook)])
       ]),
       card('Заявки с сайта', 'globe', status(c.site.configured), [
-        h('div', { class: 'muted sm', text: 'POST с заголовком X-Api-Key: <SITE_LEADS_SECRET>. Поля: name, phone, message, brand, model, budget, city, utm_source, utm_medium, utm_campaign, page.' }),
+        h('div', { class: 'muted sm', text: 'POST с заголовком X-Api-Key: <SITE_LEADS_SECRET>. Поля: name, phone, message, brand (модель кресла), budget, city, ключи любых полей сделки, utm_source, utm_medium, utm_campaign, page.' }),
         h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для формы сайта' }), copy(c.site.endpoint)])
       ])
     ])

@@ -12,8 +12,23 @@ async function call(client, deal, phone, btn) {
   await busy(btn, async () => {
     const r = await post('/api/calls', { client_id: client.id, deal_id: deal ? deal.id : null, phone });
     if (r.mode === 'manual') return manualCall(client, r);
+    if (r.mode === 'dial') return pbxDial(client, r);
     toast('Соединяем…', r.message, { type: 'success', timeout: 10000 });
   });
+}
+
+// ---------- АТС: менеджер набирает номер с рабочего SIP-телефона ----------
+// Ссылка tel: открывает софтфон (MicroSIP, Zoiper и т. п.) или набор на телефоне. Итог, длительность
+// и запись разговора CRM получит от АТС сама — после звонка появится форма итога.
+function pbxDial(client, r) {
+  modal({
+    title: 'Звонок: ' + client.name,
+    body: [
+      h('a', { href: r.dial, class: 'call-number', text: fmtPhone(r.call.client_phone) }),
+      h('div', { class: 'muted sm', text: 'Наберите номер с рабочего телефона АТС (нажмите на номер — откроется софтфон). Разговор запишется, итог и запись появятся в карточке автоматически.' })
+    ]
+  });
+  if (isPhoneDevice()) location.href = r.dial;
 }
 
 // ---------- ручной режим: звонки с SIM-карт компании ----------
@@ -94,7 +109,17 @@ function phoneMenu(client, deal, anchor) {
 addCardActions(({ client, deal }) => {
   if (!client.phones.length) return null;
   const callBtn = h('button', { class: 'btn primary', onclick: () => (client.phones.length > 1 ? phoneMenu(client, deal, callBtn) : call(client, deal, client.phones[0], callBtn)) }, [icon('phone'), 'Позвонить']);
-  // Чат WhatsApp открывается сразу (ссылка), событие записывается в ленту
+  // WhatsApp подключён и клиент уже писал — переписка прямо в CRM, без перехода в WhatsApp
+  if (store.features.whatsapp && client.conversations.some((c) => c.channel === 'whatsapp')) {
+    const open = h('button', { class: 'btn wa', onclick: () => {
+      const tab = [...document.querySelectorAll('.tabs .tab')].find((t) => t.textContent.startsWith('WhatsApp'));
+      if (tab) tab.click();
+      const ta = document.querySelector('textarea[data-draft^="conv-"]');
+      if (ta) { ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus(); }
+    } }, [icon('whatsapp'), 'WhatsApp']);
+    return [callBtn, open];
+  }
+  // Иначе — чат WhatsApp на телефоне (ссылка wa.me), событие записывается в ленту
   const wa = h('a', {
     class: 'btn wa', href: 'https://wa.me/' + client.phones[0].replace(/\D/g, ''), target: '_blank', rel: 'noopener',
     onclick: () => { post('/api/calls/whatsapp', { client_id: client.id, deal_id: deal ? deal.id : null, phone: client.phones[0] }).catch(() => {}); }
@@ -110,6 +135,10 @@ on('rt:after_call', (d) => {
   const stage = h('select', { class: 'select' }, [h('option', { value: '', text: 'Оставить как есть' }), ...activeStages().map((s) => h('option', { value: s.id, text: s.name }))]);
   const taskTitle = h('input', { class: 'input', placeholder: 'Например: перезвонить, отправить варианты' });
   const due = h('input', { class: 'input', type: 'datetime-local' });
+  // Не дозвонились — сразу предлагаем этап «Недозвон», если он есть в воронке
+  const noAnswerStage = activeStages().find((s) => s.name.trim().toLowerCase() === 'недозвон');
+  if (d.status !== 'answered' && noAnswerStage) stage.value = String(noAnswerStage.id);
+  result.addEventListener('change', () => { if (noAnswerStage && result.value === 'Не дозвонился' && !stage.value) stage.value = String(noAnswerStage.id); });
   const save = h('button', { class: 'btn primary', text: 'Сохранить' });
   const m = modal({
     title: 'Итог звонка: ' + (d.client_name || ''),

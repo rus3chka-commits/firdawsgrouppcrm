@@ -40,7 +40,7 @@ function userDialog(u, onSaved) {
   const role = h('select', { class: 'select' }, Object.entries(ROLE_NAMES).map(([v, t]) => h('option', { value: v, text: t })));
   role.value = u ? u.role : 'manager';
   const phone = h('input', { class: 'input', type: 'tel', value: u ? u.phone : '', placeholder: '+996 …' });
-  const sip = h('input', { class: 'input', value: u ? u.sip : '', placeholder: 'например 101' });
+  const sip = h('input', { class: 'input', value: u ? u.sip : '', placeholder: 'логин или внутренний номер в АТС, например 101' });
   const password = h('input', { class: 'input', type: 'password', autocomplete: 'new-password', placeholder: u ? 'Оставьте пустым, чтобы не менять' : 'Не короче 8 символов' });
   const save = h('button', { class: 'btn primary', text: u ? 'Сохранить' : 'Добавить' });
   const toggle = u && u.id !== store.me.id ? h('button', { class: 'btn ' + (u.active ? 'danger' : ''), text: u.active ? 'Отключить' : 'Включить' }) : null;

@@ -16,7 +16,7 @@ function cookieOptions() {
   return {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.isProd,
+    secure: config.cookieSecure,
     path: '/',
     maxAge: config.sessionTtlHours * 3600 * 1000
   };

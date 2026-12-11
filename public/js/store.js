@@ -39,7 +39,7 @@ export const SOURCE_NAMES = { whatsapp: 'WhatsApp', instagram: 'Instagram', call
 export const lineName = (phone) => { const l = store.phone_lines.find((x) => x.phone === phone); return l && l.label ? l.label : phone; };
 export const sourceName = (s) => SOURCE_NAMES[s] || s || '—';
 
-// Краткое описание машины из полей заявки: «BYD Song Plus 2024»
+// Краткое описание заявки: модель кресла (поле brand)
 export function carTitle(fields) {
-  return [fields.brand, fields.model, fields.year].filter(Boolean).join(' ');
+  return fields.brand ? String(fields.brand) : '';
 }
