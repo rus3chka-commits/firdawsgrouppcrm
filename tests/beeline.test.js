@@ -121,3 +121,12 @@ test('новый кабинет (/crmapi/v1): ключ в X-API-KEY, makecall и
   const bad = new BeelineProvider({ apiUrl: 'https://x/crmapi/v1', apiToken: 'k', fetchImpl: async () => new Response('{"message":"Invalid token"}', { status: 401 }) });
   await assert.rejects(bad.listAccounts(), /Invalid token/);
 });
+
+test('нет связи с АТС: понятная причина вместо «fetch failed»', async () => {
+  const { BeelineProvider } = require('../server/providers/telephony/beeline');
+  const p = new BeelineProvider({
+    apiUrl: 'https://feardaws.example.kg/crmapi/v1', apiToken: 'k',
+    fetchImpl: async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' }) }); }
+  });
+  await assert.rejects(p.listAccounts(), /недоступна.*feardaws\.example\.kg: ETIMEDOUT/);
+});

@@ -12,6 +12,19 @@
 const crypto = require('crypto');
 const { TelephonyProvider } = require('./base');
 
+// Сетевая ошибка (DNS, firewall, TLS) — с понятной причиной вместо «fetch failed»
+async function pbxFetch(fetchImpl, url, opts) {
+  try {
+    return await fetchImpl(url, opts);
+  } catch (e) {
+    const c = e && e.cause;
+    const why = (c && (c.code || c.message)) || (e && e.message) || 'нет связи';
+    let host = url;
+    try { host = new URL(url).host; } catch (x) { /* адрес как есть */ }
+    throw new Error(`АТС Билайн недоступна с сервера CRM (${host}: ${why}). Проверьте BEELINE_API_URL и что Билайн не ограничивает доступ по IP`);
+  }
+}
+
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ''));
   const y = Buffer.from(String(b || ''));
@@ -35,7 +48,7 @@ class BeelineProvider extends TelephonyProvider {
 
   async request(params) {
     if (!this.apiUrl || !this.apiToken) throw new Error('АТС Билайн не настроена: укажите BEELINE_API_URL и BEELINE_API_TOKEN в .env');
-    const res = await this.fetch(this.apiUrl, {
+    const res = await pbxFetch(this.fetch, this.apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ ...params, token: this.apiToken }).toString()
@@ -52,7 +65,7 @@ class BeelineProvider extends TelephonyProvider {
 
   async requestV1(method, path, body) {
     if (!this.apiUrl || !this.apiToken) throw new Error('АТС Билайн не настроена: укажите BEELINE_API_URL и BEELINE_API_TOKEN в .env');
-    const res = await this.fetch(this.apiUrl.replace(/\/+$/, '') + path, {
+    const res = await pbxFetch(this.fetch, this.apiUrl.replace(/\/+$/, '') + path, {
       method,
       headers: { 'X-API-KEY': this.apiToken, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined
