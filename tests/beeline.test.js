@@ -130,3 +130,15 @@ test('нет связи с АТС: понятная причина вместо 
   });
   await assert.rejects(p.listAccounts(), /недоступна.*feardaws\.example\.kg: ETIMEDOUT/);
 });
+
+test('ответ АТС /crmapi/v1: список в items, ошибка-объект читается', async () => {
+  const { BeelineProvider } = require('../server/providers/telephony/beeline');
+  const p = new BeelineProvider({
+    apiUrl: 'https://x.example.kg/crmapi/v1', apiToken: 'k',
+    fetchImpl: async (url) => url.endsWith('/users')
+      ? new Response(JSON.stringify({ items: [{ login: 'admin', name: 'Админ', ext: '701', telnum: '' }], info: { total: 1 } }), { status: 200 })
+      : new Response(JSON.stringify({ message: { msg: 'user or group should be set', typeError: 'Bad Request' } }), { status: 400 })
+  });
+  assert.deepEqual(await p.listAccounts(), [{ login: 'admin', name: 'Админ', ext: '701', telnum: null }]);
+  await assert.rejects(p.makeCall({ manager: { sip: '701' }, clientPhone: '0555' }), /user or group should be set/);
+});

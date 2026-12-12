@@ -73,7 +73,11 @@ class BeelineProvider extends TelephonyProvider {
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch (e) { data = null; }
-    if (!res.ok) throw new Error('АТС Билайн: ' + ((data && (data.message || data.error)) || `ошибка ${res.status}`));
+    if (!res.ok) {
+      // message бывает строкой ("Invalid token") или объектом ({msg, typeError})
+      const m = data && (data.message || data.error);
+      throw new Error('АТС Билайн: ' + ((m && typeof m === 'object' ? m.msg || JSON.stringify(m) : m) || `ошибка ${res.status}`));
+    }
     return { data, text };
   }
 
