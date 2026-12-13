@@ -49,7 +49,7 @@ module.exports = {
 
   meta: {
     appSecret: env.META_APP_SECRET || '',
-    graphVersion: env.META_GRAPH_VERSION || 'v21.0'
+    graphVersion: env.META_GRAPH_VERSION || 'v25.0'
   },
 
   whatsapp: {

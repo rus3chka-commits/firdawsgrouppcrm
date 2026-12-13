@@ -86,3 +86,9 @@ test('телефония переключается из CRM: Билайн с к
   await team.admin.put('/api/settings/channel-keys').send({ values: { TELEPHONY_PROVIDER: null } });
   assert.equal(getTelephony().name, 'mock', 'вернулись к .env');
 });
+
+test('версию Graph API можно сменить из CRM', async () => {
+  assert.equal((await team.admin.put('/api/settings/channel-keys').send({ values: { META_GRAPH_VERSION: '25' } })).status, 400);
+  assert.equal((await team.admin.put('/api/settings/channel-keys').send({ values: { META_GRAPH_VERSION: 'v27.0' } })).status, 200);
+  assert.equal(config.meta.graphVersion, 'v27.0');
+});

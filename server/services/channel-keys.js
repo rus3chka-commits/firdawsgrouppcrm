@@ -21,6 +21,7 @@ const FIELDS = [
   { key: 'BEELINE_API_TOKEN', group: 'beeline', path: 'telephony.beeline.apiToken', label: 'Ключ для авторизации в АТС', secret: true, pattern: token },
   { key: 'BEELINE_CRM_TOKEN', group: 'beeline', path: 'telephony.beeline.crmToken', label: 'Ключ для авторизации в CRM', secret: true, pattern: token, generate: true },
   { key: 'PBX_WEBHOOK_SECRET', group: 'pbx', path: 'telephony.pbx.secret', label: 'Ключ АТС (X-Api-Key)', secret: true, pattern: token, generate: true },
+  { key: 'META_GRAPH_VERSION', group: 'meta', path: 'meta.graphVersion', label: 'Версия Graph API Meta', pattern: /^v\d{2}\.0$/, hint: 'например v25.0 — как в примерах кода в кабинете Meta' },
   { key: 'META_APP_SECRET', group: 'meta', path: 'meta.appSecret', label: 'Секрет приложения Meta (App Secret)', secret: true, pattern: token },
   { key: 'WHATSAPP_PHONE_NUMBER_ID', group: 'whatsapp', path: 'whatsapp.phoneNumberId', label: 'Phone number ID (не сам номер)', pattern: digits },
   { key: 'WHATSAPP_ACCESS_TOKEN', group: 'whatsapp', path: 'whatsapp.accessToken', label: 'Маркер доступа (EAA…)', secret: true, pattern: token },
