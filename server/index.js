@@ -8,6 +8,8 @@ const { startJobs } = require('./jobs');
 async function main() {
   await migrate(db);
   await ensureDefaults(db);
+  // Ключи каналов, введённые админом в CRM, — поверх .env
+  await require('./services/channel-keys').load();
   const app = createApp();
   startJobs();
   app.listen(config.port, () => {

@@ -8,6 +8,7 @@ const { requireRole } = require('../lib/auth');
 const { getSetting, setSetting } = require('../lib/settings');
 const { HttpError } = require('../lib/util');
 const out = require('../services/webhooks-out');
+const channelKeys = require('../services/channel-keys');
 
 const router = express.Router();
 const MODES = ['round_robin', 'least_loaded', 'sticky'];
@@ -77,7 +78,7 @@ router.get('/pbx-accounts', requireRole('admin'), async (req, res) => {
   res.json({ accounts: accounts.map((a) => ({ ...a, user: users.find((u) => u.sip && [a.login, a.ext, a.telnum].includes(u.sip)) || null })) });
 });
 
-// ---------- каналы (только просмотр: ключи лежат в .env) ----------
+// ---------- каналы: статус, адреса webhook и ключи (ключи — в .env или введены здесь, наружу не отдаются) ----------
 router.get('/channels', requireRole('admin'), async (req, res) => {
   const base = config.publicUrl + '/api';
   res.json({
@@ -100,8 +101,17 @@ router.get('/channels', requireRole('admin'), async (req, res) => {
       configured: !!(config.instagram.pageId && config.instagram.pageAccessToken),
       signature: !!config.meta.appSecret, verify_token: !!config.instagram.verifyToken, webhook: base + '/webhooks/instagram'
     },
-    site: { configured: !!config.siteLeadsSecret, endpoint: base + '/leads/incoming' }
+    site: { configured: !!config.siteLeadsSecret, endpoint: base + '/leads/incoming' },
+    keys: channelKeys.status()
   });
+});
+
+// Ввести или сменить ключи каналов из CRM. { values: { WHATSAPP_ACCESS_TOKEN: '…', META_APP_SECRET: null } }
+// null — убрать значение из CRM (вернётся значение из .env). Применяется сразу, без перезапуска.
+router.put('/channel-keys', requireRole('admin'), async (req, res) => {
+  const keys = await channelKeys.save((req.body || {}).values, req.user);
+  if (!config.isTest) console.log(`Ключи каналов изменены: ${Object.keys(req.body.values || {}).join(', ')} — ${req.user.name}`);
+  res.json({ keys });
 });
 
 // Номера компании (SIM-карты), с которых звонят менеджеры

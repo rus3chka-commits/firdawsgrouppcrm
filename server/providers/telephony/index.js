@@ -1,4 +1,4 @@
-// Выбор адаптера телефонии по TELEPHONY_PROVIDER в .env.
+// Выбор адаптера телефонии по TELEPHONY_PROVIDER (.env или «Настройки → Каналы» в CRM).
 // pbx — любая АТС с HTTP-уведомлениями (см. pbx.js). Новый оператор (MegaCom, O!) добавляется сюда отдельным файлом с тем же интерфейсом (см. base.js).
 const config = require('../../config');
 const { ZadarmaProvider } = require('./zadarma');
@@ -35,5 +35,8 @@ function getTelephony() {
 
 // Для тестов: подменить адаптер
 function setTelephony(p) { instance = p; }
+
+// Админ поменял телефонию или её ключи в CRM — адаптер создаётся заново с новыми настройками
+require('../../services/channel-keys').setTelephonyHook(() => { instance = null; });
 
 module.exports = { getTelephony, setTelephony };

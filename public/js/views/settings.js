@@ -148,9 +148,71 @@ function linesEditor(initial) {
   ]);
 }
 
+// Случайный ключ для полей, которые придумываем сами (verify token, ключ CRM)
+function randomKey() {
+  const a = new Uint8Array(16);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Форма ключей канала. Секреты не показываются: пустое поле = «не менять». Сохраняется сразу, без перезапуска.
+function keysEditor(keys, groups, { onSaved, title = 'Ключи', open = false } = {}) {
+  const fields = keys.fields.filter((f) => groups.includes(f.group));
+  const changes = {};
+  const body = h('div', { class: 'stack', style: { gap: '10px', marginTop: '10px', display: open ? '' : 'none' } });
+  const toggle = h('button', { class: 'btn sm', text: (open ? '▾ ' : '▸ ') + title });
+  toggle.addEventListener('click', () => {
+    const show = body.style.display === 'none';
+    body.style.display = show ? '' : 'none';
+    toggle.textContent = (show ? '▾ ' : '▸ ') + title;
+  });
+  const source = (f) => f.source === 'crm' ? 'введён в CRM' : f.source === 'env' ? 'из .env на сервере' : 'не задан';
+  for (const f of fields) {
+    let input;
+    if (f.options) {
+      input = h('select', { class: 'select', onchange: (e) => { changes[f.key] = e.target.value; } }, f.options.map((o) => h('option', { value: o, text: o })));
+      input.value = f.value;
+    } else {
+      input = h('input', {
+        class: 'input', type: f.secret ? 'password' : 'text', autocomplete: 'off', spellcheck: false,
+        value: f.secret ? '' : f.value,
+        placeholder: f.secret ? (f.set ? `задан (${f.value}) — оставьте пустым, чтобы не менять` : 'не задан') : (f.hint || ''),
+        oninput: (e) => { changes[f.key] = e.target.value; }
+      });
+    }
+    const extra = [];
+    if (f.generate) extra.push(h('button', { class: 'btn sm', type: 'button', text: 'Сгенерировать', title: 'Случайный ключ: скопируйте его и вставьте туда же в кабинете Meta / АТС', onclick: () => {
+      input.type = 'text'; input.value = randomKey(); changes[f.key] = input.value; input.select();
+    } }));
+    if (f.secret && f.source !== null) extra.push(h('button', { class: 'btn sm ghost', type: 'button', text: 'Показать ввод', onclick: (e) => { input.type = input.type === 'password' ? 'text' : 'password'; e.target.textContent = input.type === 'password' ? 'Показать ввод' : 'Скрыть ввод'; } }));
+    if (f.source === 'crm') extra.push(h('button', { class: 'btn sm ghost', type: 'button', text: 'Убрать', title: 'Убрать значение из CRM (останется значение из .env, если есть)', onclick: () => {
+      changes[f.key] = null; input.value = ''; input.placeholder = 'будет убрано после сохранения';
+    } }));
+    body.appendChild(h('div', { class: 'field' }, [
+      h('label', null, [f.label, ' ', h('span', { class: 'muted sm', text: '· ' + source(f) })]),
+      h('div', { class: 'row' }, [input, ...extra])
+    ]));
+  }
+  const save = h('button', { class: 'btn primary', text: 'Сохранить ключи' });
+  save.addEventListener('click', () => busy(save, async () => {
+    const values = Object.fromEntries(Object.entries(changes).filter(([k, v]) => v === null || String(v).trim() !== '' || fields.find((f) => f.key === k && !f.secret)));
+    if (!Object.keys(values).length) { toast('Нет изменений'); return; }
+    await put('/api/settings/channel-keys', { values });
+    toast('Ключи сохранены и уже действуют', '', { type: 'success' });
+    if (onSaved) await onSaved();
+  }));
+  body.appendChild(h('div', { class: 'row' }, [
+    h('span', { class: 'muted sm grow', text: 'Значения хранятся на сервере в зашифрованном виде и после сохранения не показываются.' }), save
+  ]));
+  return h('div', { style: { marginTop: '10px' } }, [toggle, body]);
+}
+
 // ---------- каналы ----------
 async function channelsTab(root) {
   const c = await get('/api/settings/channels');
+  const repaint = async () => { root.replaceChildren(); await channelsTab(root); };
+  const keys = (groups, opts) => keysEditor(c.keys, groups, { onSaved: repaint, ...opts });
+  const telephonyKeys = () => keys(['telephony', ...(c.telephony.provider === 'beeline' ? ['beeline'] : c.telephony.provider === 'pbx' ? ['pbx'] : [])], { title: 'Подключение телефонии' });
   const status = (ok, okText = 'Подключено', noText = 'Не подключено') => h('span', { class: 'badge ' + (ok ? 'success' : 'warning'), text: ok ? okText : noText });
   // Сотрудники АТС и с кем из CRM они связаны
   const pbxAccounts = () => {
@@ -171,18 +233,21 @@ async function channelsTab(root) {
   ]);
   const card = (title, ic, badge, rows) => h('div', { class: 'card card-pad' }, [h('div', { class: 'row', style: { marginBottom: '10px' } }, [icon(ic), h('h3', { text: title, style: { margin: 0 } }), h('span', { class: 'grow' }), badge]), ...rows]);
   root.append(
-    h('div', { class: 'alert info', style: { marginBottom: '14px' }, text: 'Ключи и токены хранятся только в файле .env на сервере и здесь не показываются. После изменения .env перезапустите сервер. Пошаговая настройка — в README.' }),
+    h('div', { class: 'alert info', style: { marginBottom: '14px' }, text: 'Ключи можно ввести здесь (кнопки «Ключи» в каждом канале) или в .env на сервере. Введённые здесь важнее и действуют сразу, без перезапуска. Сами ключи после сохранения не показываются. Пошаговая настройка — в README.' }),
+    c.keys.unreadable ? h('div', { class: 'alert warn', style: { marginBottom: '14px' }, text: 'Сохранённые в CRM ключи не удалось расшифровать (сменился ключ шифрования на сервере). Сейчас действуют значения из .env — введите ключи заново.' }) : null,
     h('div', { class: 'stack' }, [
       c.telephony.provider === 'manual'
         ? card('Телефония: SIM-карты компании', 'phone', status(true, 'Ручной режим'), [
-          h('div', { class: 'muted sm', text: 'Без АТС: «Позвонить» открывает набор номера на телефоне, итог отмечается в CRM. Входящие записываются кнопкой «Входящий». Когда подключите оператора с API, смените TELEPHONY_PROVIDER в .env.' }),
-          linesEditor(c.telephony.lines)
+          h('div', { class: 'muted sm', text: 'Без АТС: «Позвонить» открывает набор номера на телефоне, итог отмечается в CRM. Входящие записываются кнопкой «Входящий». Когда подключите оператора с API, выберите его в «Подключение телефонии» ниже.' }),
+          linesEditor(c.telephony.lines),
+          telephonyKeys()
         ])
         : c.telephony.provider === 'beeline'
-        ? card('Телефония: облачная АТС Билайн', 'phone', status(c.telephony.configured, 'Подключено', 'Нет ключей BEELINE_* в .env'), [
-          h('div', { class: 'muted sm', text: 'Звонки, записи разговоров и звонок клиенту из CRM. В веб-кабинете АТС: «Интеграция с CRM» → «Другая CRM (REST API)» — вставьте адрес ниже и ключ CRM (BEELINE_CRM_TOKEN). Каждому сотруднику CRM укажите его логин в АТС в поле «Внутренний номер АТС».' }),
+        ? card('Телефония: облачная АТС Билайн', 'phone', status(c.telephony.configured, 'Подключено', 'Не заданы ключи АТС'), [
+          h('div', { class: 'muted sm', text: 'Звонки, записи разговоров и звонок клиенту из CRM. В веб-кабинете АТС: «Интеграция с CRM» → «Другая CRM (REST API)» — вставьте адрес ниже и «Ключ для авторизации в CRM» (тот же, что в «Подключение телефонии»). Каждому сотруднику CRM укажите его логин в АТС в поле «Внутренний номер АТС».' }),
           h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес CRM для АТС' }), copy(c.telephony.webhook)]),
-          pbxAccounts()
+          pbxAccounts(),
+          telephonyKeys()
         ])
         : c.telephony.provider === 'pbx'
         ? card('Телефония: АТС с записью разговоров', 'phone', status(c.telephony.configured, 'Подключено', 'Нет PBX_WEBHOOK_SECRET'), [
@@ -192,23 +257,28 @@ async function channelsTab(root) {
           ]),
           h('div', { class: 'muted sm', style: { marginTop: '8px' }, text: 'АТС отправляет события звонков (start / end / record) на этот адрес с ключом PBX_WEBHOOK_SECRET в заголовке X-Api-Key или параметре ?key=. У каждого менеджера в «Сотрудниках» укажите его внутренний номер АТС.' }),
           h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для событий АТС (webhook)' }), copy(c.telephony.webhook)]),
-          h('div', { class: 'field' }, [h('label', { text: 'Адрес для загрузки файла записи (?call_id=…)' }), copy(c.telephony.recording_upload)])
+          h('div', { class: 'field' }, [h('label', { text: 'Адрес для загрузки файла записи (?call_id=…)' }), copy(c.telephony.recording_upload)]),
+          telephonyKeys()
         ])
         : card('Телефония', 'phone', status(c.telephony.configured && c.telephony.provider !== 'mock', 'Подключено', c.telephony.provider === 'mock' ? 'Режим имитации' : 'Нет ключей'), [
-          h('div', { class: 'muted sm', text: `Провайдер: ${c.telephony.provider}${c.telephony.company_phone ? ' · общий номер ' + c.telephony.company_phone : ''}. Меняется в TELEPHONY_PROVIDER.` }),
-          h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для уведомлений АТС (webhook)' }), copy(c.telephony.webhook)])
+          h('div', { class: 'muted sm', text: `Провайдер: ${c.telephony.provider}${c.telephony.company_phone ? ' · общий номер ' + c.telephony.company_phone : ''}. Меняется в «Подключение телефонии» ниже.` }),
+          h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для уведомлений АТС (webhook)' }), copy(c.telephony.webhook)]),
+          telephonyKeys()
         ]),
       card('WhatsApp Business (Cloud API)', 'whatsapp', status(c.whatsapp.configured), [
         h('div', { class: 'row wrap sm' }, [status(c.whatsapp.signature, 'Подпись проверяется', 'Нет META_APP_SECRET'), status(c.whatsapp.verify_token, 'Verify token задан', 'Нет verify token'), status(c.whatsapp.calling, 'Calling API включён', 'Звонки — через wa.me')]),
-        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.whatsapp.webhook)])
+        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.whatsapp.webhook)]),
+        keys(['whatsapp', 'meta'], { title: 'Ключи WhatsApp', open: !c.whatsapp.configured })
       ]),
       card('Instagram Direct', 'instagram', status(c.instagram.configured), [
         h('div', { class: 'row wrap sm' }, [status(c.instagram.signature, 'Подпись проверяется', 'Нет META_APP_SECRET'), status(c.instagram.verify_token, 'Verify token задан', 'Нет verify token')]),
-        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.instagram.webhook)])
+        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Callback URL для Meta' }), copy(c.instagram.webhook)]),
+        keys(['instagram', 'meta'], { title: 'Ключи Instagram' })
       ]),
       card('Заявки с сайта', 'globe', status(c.site.configured), [
         h('div', { class: 'muted sm', text: 'POST с заголовком X-Api-Key: <SITE_LEADS_SECRET>. Поля: name, phone, message, brand (модель кресла), budget, city, ключи любых полей сделки, utm_source, utm_medium, utm_campaign, page.' }),
-        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для формы сайта' }), copy(c.site.endpoint)])
+        h('div', { class: 'field', style: { marginTop: '8px' } }, [h('label', { text: 'Адрес для формы сайта' }), copy(c.site.endpoint)]),
+        keys(['site'], { title: 'Ключ сайта' })
       ])
     ])
   );

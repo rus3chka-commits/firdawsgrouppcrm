@@ -1,4 +1,4 @@
-// Настройки CRM в таблице settings: ключ → JSON. Секреты здесь не хранятся, только в .env.
+// Настройки CRM в таблице settings: ключ → JSON. Ключи каналов лежат здесь только зашифрованными (services/channel-keys.js).
 const { db } = require('../db');
 const { parseJson } = require('./util');
 
