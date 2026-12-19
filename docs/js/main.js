@@ -26,7 +26,7 @@ function authScreen({ title, text, message, fields, submit, onSubmit, links }) {
   const err = h('div', { class: 'alert error', role: 'alert', hidden: !message, text: message || '' });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: submit, style: { width: '100%', height: '40px' } });
   const form = h('form', { class: 'card stack', novalidate: true }, [
-    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'FG' }), h('div', null, ['FIRDAWS GROUP', h('small', { text: 'CRM отдела продаж' })])]),
+    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'ЭК' }), h('div', null, ['Этно Консалт', h('small', { text: 'CRM отдела продаж' })])]),
     h('h1', { text: title, style: { fontSize: '20px', margin: '12px 0 0' } }),
     text ? h('div', { class: 'muted', text }) : null, ...fields, err, btn, h('div', { class: 'row wrap' }, links)
   ]);
@@ -122,7 +122,7 @@ function renderShell() {
   clear(app);
   navBox = h('nav', { class: 'stack', style: { gap: '2px' } });
   const sidebar = h('aside', { class: 'sidebar' }, [
-    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'FG' }), h('div', null, ['FIRDAWS GROUP', h('small', { text: ROLE_NAMES[store.me.role] })])]),
+    h('div', { class: 'brand' }, [h('span', { class: 'brand-mark', text: 'ЭК' }), h('div', null, ['Этно Консалт', h('small', { text: ROLE_NAMES[store.me.role] })])]),
     navBox,
     h('div', { class: 'sidebar-foot' }, [
       h('div', { class: 'nav-item', onclick: openProfile }, [h('span', { class: 'avatar', text: initials(store.me.name) }), h('span', { class: 'grow', text: store.me.name })]),
@@ -178,7 +178,7 @@ function renderNav() {
 
 function renderTopbar() {
   const results = h('div', { class: 'dropdown', hidden: true, style: { left: 0, right: 'auto', width: '100%' } });
-  const input = h('input', { class: 'input', type: 'search', placeholder: 'Поиск: имя, телефон, модель кресла, @instagram', 'aria-label': 'Поиск' });
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Поиск: имя, телефон, услуга, @instagram', 'aria-label': 'Поиск' });
   let t = null;
   input.addEventListener('input', () => {
     clearTimeout(t);
@@ -325,7 +325,7 @@ async function route() {
   closeCard();
   clear(viewRoot);
   renderNav();
-  document.title = view.title + ' — FIRDAWS GROUP';
+  document.title = view.title + ' — Этно Консалт';
   try {
     const mod = await view.load();
     cleanupView = (await mod.render(viewRoot, Object.fromEntries(new URLSearchParams(query || '')))) || null;

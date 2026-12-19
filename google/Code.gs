@@ -28,17 +28,15 @@ var CRM = (function () {
 
   const STAGES = [
     { name: 'Необработанные', color: '#6aa9f0' }, { name: 'В работе', color: '#8bb8f5' }, { name: 'Недозвон', color: '#e0b25c' },
-    { name: 'Показ', color: '#a3a8f0' }, { name: 'Сделка', color: '#4fb37d', is_sale: true, is_final: true }, { name: 'Долговой ящик', color: '#a8b3c2', kind: 'hold' }
+    { name: 'Встреча', color: '#a3a8f0' }, { name: 'Сделка', color: '#4fb37d', is_sale: true, is_final: true }, { name: 'Отложено', color: '#a8b3c2', kind: 'hold' }
   ];
   const DEAL_FIELDS = [
-    { key: 'brand', label: 'Модель кресла', type: 'text' },
+    { key: 'brand', label: 'Услуга', type: 'text' },
     { key: 'budget_usd', label: 'Бюджет, $', type: 'number' },
     { key: 'payment', label: 'Оплата', type: 'select', options: ['Наличные', 'Перевод', 'Рассрочка', 'Кредит'] },
-    { key: 'show_type', label: 'Формат показа', type: 'select', options: ['В шоуруме', 'Выезд к клиенту', 'Видео онлайн'] },
-    { key: 'show_at', label: 'Дата и время показа', type: 'text' },
-    { key: 'address', label: 'Адрес доставки / показа', type: 'text' },
-    { key: 'for_whom', label: 'Для кого кресло', type: 'text' },
-    { key: 'requirements', label: 'Пожелания (спина, шея, рост и т. п.)', type: 'textarea' }
+    { key: 'show_type', label: 'Формат встречи', type: 'select', options: ['В офисе', 'Выезд к клиенту', 'Онлайн'] },
+    { key: 'show_at', label: 'Дата и время встречи', type: 'text' },
+    { key: 'requirements', label: 'Запрос клиента', type: 'textarea' }
   ];
   const SOURCES = { whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Звонок', site: 'Сайт', manual: 'Вручную' };
   const ROLES = ['manager', 'rop', 'admin'];

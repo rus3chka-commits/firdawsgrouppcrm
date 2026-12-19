@@ -36,7 +36,7 @@ export const ROLE_NAMES = { manager: 'Менеджер', rop: 'РОП', admin: '
 export const SOURCE_NAMES = { whatsapp: 'WhatsApp', instagram: 'Instagram', call: 'Звонок', site: 'Сайт', manual: 'Вручную' };
 export const sourceName = (s) => SOURCE_NAMES[s] || s || '—';
 
-// Краткое описание заявки: модель кресла (поле brand)
+// Краткое описание заявки: услуга (поле brand)
 export function carTitle(fields) {
   return fields.brand ? String(fields.brand) : '';
 }

@@ -15,7 +15,7 @@ export async function render(root, params) {
   const total = h('span', { class: 'muted' });
   const empty = h('div', { class: 'empty', hidden: true });
   const table = h('div', { class: 'table-wrap' }, [h('table', { class: 'table' }, [
-    h('thead', null, [h('tr', null, ['№', 'Клиент', 'Модель', 'Бюджет', 'Этап', seesAll() ? 'Менеджер' : null, 'Источник', 'Создана', 'Ближайшая задача']
+    h('thead', null, [h('tr', null, ['№', 'Клиент', 'Услуга', 'Бюджет', 'Этап', seesAll() ? 'Менеджер' : null, 'Источник', 'Создана', 'Ближайшая задача']
       .filter(Boolean).map((t) => h('th', { text: t })))]),
     tbody
   ])]);

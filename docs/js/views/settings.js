@@ -112,7 +112,7 @@ async function fieldsTab(root) {
     await fieldsTab(root);
   }));
   root.append(
-    h('p', { class: 'muted', style: { marginBottom: '12px' }, text: 'Поля карточки сделки. Выключенное поле скрывается, но данные в старых заявках сохраняются. Поля «Модель кресла» (brand) и «Бюджет» (budget_usd) используются в фильтрах.' }),
+    h('p', { class: 'muted', style: { marginBottom: '12px' }, text: 'Поля карточки сделки. Выключенное поле скрывается, но данные в старых заявках сохраняются. Поля «Услуга» (brand) и «Бюджет» (budget_usd) используются в фильтрах.' }),
     box,
     h('div', { class: 'row', style: { marginTop: '12px' } }, [
       h('button', { class: 'btn', onclick: () => { list.push({ key: '', label: '', type: 'text', active: true, options: '' }); repaint(); } }, [icon('plus'), 'Добавить поле']),
